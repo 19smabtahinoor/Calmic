@@ -1,0 +1,15 @@
+node_modules/
+dist/
+release/
+*.log
+*.blockmap
+
+# Driver build output (the Microsoft-signed drivers/windows/package/ IS committed)
+drivers/windows/CalmicAudio/**/x64/
+drivers/windows/CalmicAudio/**/ARM64/
+drivers/windows/CalmicAudio/**/*.user
+drivers/windows/CalmicAudio/.vs/
+drivers/windows/package-testsigned/
+drivers/windows/*.cab
+drivers/macos/.work/
+build/macos-driver/

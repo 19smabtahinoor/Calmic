@@ -1,0 +1,20 @@
+#!/bin/bash
+# Calmic .pkg: install the "Calmic Microphone" audio driver that ships inside Calmic.app.
+# Runs as root after the app is copied. $2 is the install location (/Applications).
+
+APP="${2:-/Applications}/Calmic.app"
+[ -d "$APP" ] || APP="/Applications/Calmic.app"
+SRC="$APP/Contents/Resources/CalmicAudio.driver"
+DEST="/Library/Audio/Plug-Ins/HAL"
+
+if [ -d "$SRC" ]; then
+  mkdir -p "$DEST"
+  rm -rf "$DEST/CalmicAudio.driver"
+  cp -R "$SRC" "$DEST/"
+  chown -R root:wheel "$DEST/CalmicAudio.driver"
+  chmod -R 755 "$DEST/CalmicAudio.driver"
+  # Reload Core Audio so the new devices appear without a restart.
+  launchctl kickstart -k system/com.apple.audio.coreaudiod 2>/dev/null || killall -9 coreaudiod 2>/dev/null || true
+fi
+
+exit 0

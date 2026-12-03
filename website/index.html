@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClearVoice: remove background noise from your mic in any call</title>
+    <meta
+      name="description"
+      content="Free desktop app that removes background noise from your microphone in Zoom, Google Meet, Teams and any other call app. Runs offline on Windows, macOS and Linux."
+    />
+    <meta property="og:title" content="ClearVoice: hear the person, not the room" />
+    <meta
+      property="og:description"
+      content="Free app that removes fans, keyboards, traffic and barking dogs from your mic in any call."
+    />
+    <meta property="og:image" content="app-screenshot.png" />
+    <link rel="icon" href="icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site-header wrap">
+      <a class="brand" href="./">
+        <img src="icon.png" alt="" width="32" height="32" />
+        ClearVoice
+      </a>
+      <a class="source-link" id="sourceLink" href="#">Source code on GitHub</a>
+    </header>
+
+    <main>
+      <section class="hero wrap">
+        <h1>Hear the person, not&nbsp;the&nbsp;room.</h1>
+        <p class="lede">
+          ClearVoice removes fans, keyboards, traffic and barking dogs from your microphone while you talk.
+          It works in Zoom, Google Meet, Teams and every other call app, and it runs entirely on your computer.
+        </p>
+        <div class="cta">
+          <a class="button" id="primaryDownload" href="#setup">Download for Windows</a>
+          <p class="cta-note" id="primaryNote">Free for Windows 10 and 11.</p>
+        </div>
+        <p class="other-os" id="otherOs"></p>
+      </section>
+
+      <!-- The demo: drag to compare -->
+      <section class="compare" aria-labelledby="compareTitle">
+        <h2 id="compareTitle" class="visually-hidden">Before and after ClearVoice</h2>
+        <div class="compare-stage" id="stage">
+          <canvas id="wave" aria-hidden="true"></canvas>
+          <div class="handle" id="handle" aria-hidden="true">
+            <span class="knob">
+              <svg viewBox="0 0 24 24"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" /></svg>
+            </span>
+          </div>
+          <input
+            type="range"
+            id="compareRange"
+            min="0"
+            max="100"
+            value="50"
+            aria-label="Move the divider between the noisy and the cleaned recording"
+          />
+        </div>
+        <div class="compare-captions wrap">
+          <p><strong>Your microphone</strong>Voice buried in a running fan and typing.</p>
+          <p class="right"><strong>What the call hears</strong>Just your voice, with real silence between words.</p>
+        </div>
+      </section>
+
+      <section class="setup wrap" id="setup" aria-labelledby="setupTitle">
+        <div class="setup-text">
+          <h2 id="setupTitle">Set it up once</h2>
+          <p class="setup-intro">
+            Call apps can only listen to a microphone, so ClearVoice hands your cleaned voice to a
+            small virtual microphone. You choose that microphone in your call app, one time.
+          </p>
+
+          <div class="tabs" role="tablist" aria-label="Your operating system">
+            <button role="tab" id="tab-win" aria-controls="panel-win" data-os="win">Windows</button>
+            <button role="tab" id="tab-mac" aria-controls="panel-mac" data-os="mac">macOS</button>
+            <button role="tab" id="tab-linux" aria-controls="panel-linux" data-os="linux">Linux</button>
+          </div>
+
+          <div role="tabpanel" id="panel-win" aria-labelledby="tab-win" class="panel">
+            <ol class="steps">
+              <li>
+                <a data-asset="Calmic-Setup.exe" href="#">Download ClearVoice</a> and install it.
+                <small>If Windows says it protected your PC, click <em>More info</em>, then <em>Run anyway</em>.</small>
+              </li>
+              <li>
+                Install the free <a href="https://vb-audio.com/Cable/" rel="noopener">VB-Cable driver</a>:
+                unzip it, right-click <code>VBCABLE_Setup_x64.exe</code>, choose <em>Run as administrator</em>,
+                then restart your PC.
+              </li>
+              <li>Open ClearVoice and send clean audio to <code>CABLE Input</code>.</li>
+              <li>In your call app, choose <code>CABLE Output</code> as the microphone.</li>
+            </ol>
+          </div>
+
+          <div role="tabpanel" id="panel-mac" aria-labelledby="tab-mac" class="panel" hidden>
+            <ol class="steps">
+              <li>
+                <a data-asset="Calmic.dmg" href="#">Download ClearVoice</a> and drag it into Applications.
+                <small>The first time, macOS may refuse to open it. Go to System Settings, Privacy &amp; Security,
+                and click <em>Open Anyway</em>.</small>
+              </li>
+              <li>
+                Install the free <a href="https://existential.audio/blackhole/" rel="noopener">BlackHole 2ch driver</a>,
+                or run <code>brew install blackhole-2ch</code> in Terminal.
+              </li>
+              <li>Open ClearVoice, allow microphone access, and send clean audio to <code>BlackHole 2ch</code>.</li>
+              <li>In your call app, choose <code>BlackHole 2ch</code> as the microphone.</li>
+            </ol>
+          </div>
+
+          <div role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" class="panel" hidden>
+            <ol class="steps">
+              <li>
+                Download the <a data-asset="Calmic.AppImage" href="#">AppImage</a> (any distribution) or the
+                <a data-asset="Calmic.deb" href="#">.deb package</a> (Ubuntu, Debian, Mint).
+                <small>Make the AppImage executable: <code>chmod +x Calmic.AppImage</code></small>
+              </li>
+              <li>Open ClearVoice and click <em>Create virtual microphone</em>. No driver needed.</li>
+              <li>Send clean audio to <code>ClearVoice_Sink</code>.</li>
+              <li>In your call app, choose <code>ClearVoice_Microphone</code> as the microphone.</li>
+            </ol>
+          </div>
+
+          <p class="where">
+            Where to find the microphone setting: in Zoom, Settings &gt; Audio. In Google Meet, More options &gt;
+            Settings &gt; Audio. In Teams, Settings &gt; Devices.
+          </p>
+        </div>
+
+        <figure class="screenshot">
+          <img
+            src="app-screenshot.png"
+            width="433"
+            height="565"
+            alt="The ClearVoice window: a large green power button showing noise removal is on, level meters for your microphone and for what others hear, and a choice of Maximum, Lite or Basic strength."
+          />
+        </figure>
+      </section>
+
+      <section class="facts wrap" aria-labelledby="factsTitle">
+        <h2 id="factsTitle">Good to know</h2>
+        <dl>
+          <div>
+            <dt>Your voice stays on your computer</dt>
+            <dd>The noise removal runs offline. Nothing is uploaded, and there is no account.</dd>
+          </div>
+          <div>
+            <dt>Free and open source</dt>
+            <dd>MIT licensed. Read the code, change it, or build it yourself.</dd>
+          </div>
+          <div>
+            <dt>Three strengths</dt>
+            <dd>
+              Maximum uses a modern neural network and removes the most. Lite is for older computers. Basic
+              only takes out steady hiss and hum.
+            </dd>
+          </div>
+          <div>
+            <dt>Never muted by accident</dt>
+            <dd>
+              Turn noise removal off and your voice still reaches the call, just unfiltered. Toggle it from
+              anywhere with <kbd id="shortcutKey">Ctrl+Alt+N</kbd>.
+            </dd>
+          </div>
+          <div>
+            <dt>Out of the way</dt>
+            <dd>Close the window and ClearVoice keeps working from the system tray.</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="site-footer wrap">
+      <p id="releaseInfo">Checking for the latest version…</p>
+      <p>
+        Noise removal models from
+        <a href="https://github.com/sapphi-red/web-noise-suppressor" rel="noopener">web-noise-suppressor</a>
+        (GTCRN, RNNoise and Speex).
+      </p>
+    </footer>
+
+    <script src="site.js"></script>
+  </body>
+</html>
