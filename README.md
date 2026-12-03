@@ -181,8 +181,13 @@ uses.
    title and the list of changes. The website keeps every version in this file, so the version history
    stays complete even when GitHub can't be reached.
 3. Build the installers (see above).
-4. On GitHub, create a release with the tag `v1.2.0` and upload `Calmic-Setup.exe`, `Calmic.pkg`,
-   `Calmic.AppImage` and `Calmic.deb` from `release/`.
+4. Publish the installers as a GitHub release. They never go into git: GitHub refuses files over 100 MB
+   in a repository, while files attached to a release can be up to 2 GB. Either:
+   - run `npm run publish:release` with a `GH_TOKEN` set (a token with "Contents: Read and write" on this
+     repository). It creates the release `v1.2.0` with notes from `changelog.json` and uploads whatever
+     installers are in `release/`. Run it again on the Mac and on Linux to add their installers; or
+   - on GitHub, open Releases → Draft a new release, use the tag `v1.2.0`, and drag `Calmic-Setup.exe`,
+     `Calmic.pkg`, `Calmic.AppImage` and `Calmic.deb` from `release/` into the files box.
 
 The website and the download links at the top of this page pick up the newest release by themselves.
 
