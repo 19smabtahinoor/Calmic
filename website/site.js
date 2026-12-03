@@ -18,8 +18,9 @@ const KINDS = [
   { key: 'deb', ext: '.deb', os: 'linux', label: 'Linux', type: '.deb' },
   { key: 'rpm', ext: '.rpm', os: 'linux', label: 'Linux', type: '.rpm' },
 ];
-// File names the build produces, used before the GitHub API answers.
-const DEFAULT_FILES = { exe: 'Calmic-Setup.exe', pkg: 'Calmic.pkg', appimage: 'Calmic.AppImage', deb: 'Calmic.deb' };
+// Until the GitHub API confirms a file exists, links open the newest release page. A direct
+// .../releases/latest/download/<file> link would 404 when no release has that file yet.
+const LATEST_PAGE = `${REPO_URL}/releases/latest`;
 const OS_NAMES = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
 const OS_ICONS = { win: 'i-windows', mac: 'i-apple', linux: 'i-linux' };
 const PRIMARY = { win: 'exe', mac: 'pkg', linux: 'appimage' };
@@ -114,8 +115,8 @@ function setDownloadLinks(assets) {
       link.href = asset.url;
       link.removeAttribute('aria-disabled');
     } else if (!assets) {
-      // Before the API answers (or if it fails): GitHub's "latest release" link.
-      link.href = `${REPO_URL}/releases/latest/download/${DEFAULT_FILES[link.dataset.asset]}`;
+      // Before the API answers (or if it fails): the newest release page.
+      link.href = LATEST_PAGE;
     } else {
       link.href = `${REPO_URL}/releases`;
       link.setAttribute('aria-disabled', 'true');
@@ -146,7 +147,7 @@ function setHero(latest, assets) {
     return;
   }
   text.textContent = `Download for ${OS_NAMES[os]}`;
-  btn.href = asset ? asset.url : `${REPO_URL}/releases/latest/download/${DEFAULT_FILES[PRIMARY[os]]}`;
+  btn.href = asset ? asset.url : LATEST_PAGE;
   const parts = [];
   if (latest) parts.push(`Version ${latest.tag_name.replace(/^v/, '')}`);
   if (asset) parts.push(formatSize(asset.size));
@@ -169,57 +170,126 @@ function setNoRelease() {
 
 // ---------------------------------------------------------------- versions
 
-function renderRelease(release, isLatest) {
-  const assets = Object.values(assetsOf(release));
-  const title = el('div', { className: 'release-title' }, el('h3', { text: release.name || release.tag_name }));
-  if (isLatest) title.append(el('span', { className: 'tag latest', text: 'Latest' }));
-  else if (release.prerelease) title.append(el('span', { className: 'tag', text: 'Pre-release' }));
+// Every version is also recorded in changelog.json on this site, so the list (and what changed in
+// each version) stays complete even before a release is uploaded or when GitHub can't be reached.
+async function loadChangelog() {
+  try {
+    const res = await fetch('changelog.json', { cache: 'no-cache' });
+    if (!res.ok) return [];
+    return (await res.json()).versions || [];
+  } catch {
+    return [];
+  }
+}
+
+const bare = (tag) => String(tag).replace(/^v/i, '');
+
+function compareVersions(a, b) {
+  const pa = a.split(/[.-]/);
+  const pb = b.split(/[.-]/);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i];
+    const y = pb[i];
+    if (x === undefined) return y !== undefined && isNaN(y) ? 1 : -1; // 1.0.0 > 1.0.0-beta
+    if (y === undefined) return isNaN(x) ? -1 : 1;
+    const nx = Number(x);
+    const ny = Number(y);
+    if (!isNaN(nx) && !isNaN(ny) && nx !== ny) return nx - ny;
+    if (isNaN(nx) || isNaN(ny)) {
+      const c = String(x).localeCompare(String(y));
+      if (c) return c;
+    }
+  }
+  return 0;
+}
+
+/** One row per version: the changelog entry and the GitHub release, whichever exist. */
+function mergeVersions(releases, changelog) {
+  const byVersion = new Map();
+  for (const entry of changelog) byVersion.set(bare(entry.version), { version: bare(entry.version), entry });
+  for (const release of releases) {
+    const v = bare(release.tag_name);
+    byVersion.set(v, { ...(byVersion.get(v) || { version: v }), release });
+  }
+  return [...byVersion.values()].sort((a, b) => compareVersions(b.version, a.version));
+}
+
+function renderRelease(item, tag, githubDown) {
+  const { version, entry, release } = item;
+  const title = el('div', { className: 'release-title' }, el('h3', { text: `Calmic ${version}` }));
+  if (tag) title.append(el('span', { className: tag === 'Latest' ? 'tag latest' : 'tag', text: tag }));
+  const date = (release && (release.published_at || release.created_at)) || entry?.date;
 
   const files = el('div', { className: 'release-assets' });
-  for (const a of assets) {
+  if (release) {
+    const assets = Object.values(assetsOf(release));
+    for (const a of assets) {
+      files.append(
+        el(
+          'a',
+          { className: 'asset', href: a.url, title: `Download for ${a.label} (${a.type})`, 'aria-label': `Download for ${a.label} (${a.type}), ${formatSize(a.size)}` },
+          icon(OS_ICONS[a.os]),
+          a.type,
+          el('small', { text: formatSize(a.size) }),
+        ),
+      );
+    }
+    if (!assets.length) files.append(el('span', { className: 'release-pending', text: 'Source code only' }));
+  } else if (githubDown) {
     files.append(
-      el(
-        'a',
-        { className: 'asset', href: a.url, title: `Download for ${a.label} (${a.type})`, 'aria-label': `Download for ${a.label} (${a.type}), ${formatSize(a.size)}` },
-        icon(OS_ICONS[a.os]),
-        a.type,
-        el('small', { text: formatSize(a.size) }),
-      ),
+      el('a', { className: 'asset', href: `${REPO_URL}/releases/tag/v${version}`, target: '_blank', rel: 'noopener' }, icon('i-github'), 'Downloads on GitHub'),
     );
+  } else {
+    files.append(el('span', { className: 'release-pending', text: 'Installers are on their way' }));
   }
-  if (!assets.length) files.append(el('span', { className: 'release-notes', text: 'Source code only' }));
 
-  return el(
+  const row = el(
     'article',
     { className: 'release' },
     el(
       'div',
       { className: 'release-name' },
       title,
-      el('time', { datetime: release.published_at || release.created_at, text: formatDate(release.published_at || release.created_at) }),
+      date ? el('time', { datetime: date, text: [formatDate(date), entry?.title].filter(Boolean).join(' · ') }) : null,
     ),
     files,
-    el('a', { className: 'release-notes', href: release.html_url, target: '_blank', rel: 'noopener', text: 'Release notes' }),
+    el('a', {
+      className: 'release-notes',
+      href: release ? release.html_url : `${REPO_URL}/releases`,
+      target: '_blank',
+      rel: 'noopener',
+      text: 'On GitHub',
+    }),
   );
+  if (entry?.changes?.length) {
+    row.append(el('ul', { className: 'release-changes' }, ...entry.changes.map((c) => el('li', { text: c }))));
+  }
+  return row;
 }
 
-function renderReleases(releases, latest) {
+function renderReleases(items, latest, githubDown) {
   const box = $('releases');
   box.replaceChildren();
-  if (!releases.length) {
+  if (!items.length) {
     box.append(
       el(
         'div',
         { className: 'release-empty' },
-        el('strong', { text: 'No releases yet' }),
-        'The first version of Calmic is on its way. ',
-        el('a', { href: REPO_URL, target: '_blank', rel: 'noopener', text: 'Watch the repository' }),
-        ' to be told when it is out.',
+        el('strong', { text: githubDown ? 'Couldn’t load versions right now' : 'No releases yet' }),
+        githubDown ? 'GitHub may be busy. ' : 'The first version of Calmic is on its way. ',
+        el('a', { href: `${REPO_URL}/releases`, target: '_blank', rel: 'noopener', text: 'See releases on GitHub' }),
+        '.',
       ),
     );
     return;
   }
-  const rows = releases.map((r) => renderRelease(r, r === latest));
+  const rows = items.map((item, i) => {
+    let tag = '';
+    if (item.release) tag = item.release === latest ? 'Latest' : item.release.prerelease ? 'Pre-release' : '';
+    else if (githubDown) tag = i === 0 ? 'Latest' : '';
+    else tag = 'Coming soon';
+    return renderRelease(item, tag, githubDown);
+  });
   rows.forEach((row, i) => {
     if (i >= SHOWN_AT_FIRST) row.hidden = true;
     box.append(row);
@@ -233,19 +303,6 @@ function renderReleases(releases, latest) {
       more.hidden = true;
     };
   }
-}
-
-function renderError() {
-  $('releases').replaceChildren(
-    el(
-      'div',
-      { className: 'release-empty' },
-      el('strong', { text: 'Couldn’t load versions right now' }),
-      'GitHub may be busy. ',
-      el('a', { href: `${REPO_URL}/releases`, target: '_blank', rel: 'noopener', text: 'See all versions on GitHub' }),
-      '.',
-    ),
-  );
 }
 
 // ---------------------------------------------------------------- repository stats
@@ -274,18 +331,23 @@ function renderRepo(repo, releases) {
   setDownloadLinks(null);
   setHero(null, null);
 
-  let data;
+  const changelogLoad = loadChangelog();
+  let data = null;
   try {
     data = await loadGitHub();
   } catch {
-    renderError();
+    /* GitHub unreachable or rate-limited: fall back to this site's own version list */
+  }
+  const changelog = await changelogLoad;
+  const releases = data ? data.releases : [];
+  const latest = releases.find((r) => !r.prerelease) || releases[0];
+  renderReleases(mergeVersions(releases, changelog), latest, !data);
+
+  if (!data) {
+    if (changelog[0]) $('heroPillText').textContent = `What’s new in ${bare(changelog[0].version)}`;
     return;
   }
-  const { repo, releases } = data;
-  renderRepo(repo, releases);
-
-  const latest = releases.find((r) => !r.prerelease) || releases[0];
-  renderReleases(releases, latest);
+  renderRepo(data.repo, releases);
   if (!latest) {
     setNoRelease();
     return;

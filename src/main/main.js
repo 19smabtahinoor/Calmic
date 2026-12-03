@@ -24,6 +24,7 @@ const BUILD_DIR = path.join(APP_ROOT, 'build');
 const ICON_PATH = path.join(BUILD_DIR, 'icon.png');
 const APP_NAME = 'Calmic';
 const TOGGLE_SHORTCUT = 'CommandOrControl+Alt+N';
+const MUTE_SHORTCUT = 'CommandOrControl+Alt+M';
 
 // Links the renderer is allowed to open in the system browser.
 const ALLOWED_EXTERNAL = new Set([
@@ -52,7 +53,7 @@ protocol.registerSchemesAsPrivileged([
 let mainWindow = null;
 let tray = null;
 let isQuitting = false;
-let audioState = { enabled: false, running: false };
+let audioState = { enabled: false, running: false, muted: false };
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -82,10 +83,10 @@ function setupPermissions() {
 function createWindow() {
   const isMac = process.platform === 'darwin';
   mainWindow = new BrowserWindow({
-    width: 420,
-    height: 720,
-    minWidth: 380,
-    minHeight: 620,
+    width: 960,
+    height: 640,
+    minWidth: 820,
+    minHeight: 560,
     show: false,
     title: APP_NAME,
     icon: ICON_PATH,
@@ -94,8 +95,8 @@ function createWindow() {
     // Frameless look: our own black header, with the system window buttons on top.
     titleBarStyle: 'hidden',
     ...(isMac
-      ? { trafficLightPosition: { x: 16, y: 17 } }
-      : { titleBarOverlay: { color: '#000000', symbolColor: '#ffffff', height: 48 } }),
+      ? { trafficLightPosition: { x: 14, y: 13 } }
+      : { titleBarOverlay: { color: '#000000', symbolColor: '#ffffff', height: 40 } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -161,7 +162,10 @@ function updateTray() {
   if (!tray) return;
   const on = audioState.enabled && audioState.running;
   tray.setImage(trayImage(on));
-  tray.setToolTip(on ? `${APP_NAME}: noise removal on` : `${APP_NAME}: noise removal off`);
+  const muted = audioState.muted;
+  tray.setToolTip(
+    muted ? `${APP_NAME}: microphone muted` : on ? `${APP_NAME}: noise removal on` : `${APP_NAME}: noise removal off`,
+  );
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: on ? 'Noise removal is on' : 'Noise removal is off', enabled: false },
@@ -170,6 +174,11 @@ function updateTray() {
         label: on ? 'Turn noise removal off' : 'Turn noise removal on',
         accelerator: TOGGLE_SHORTCUT,
         click: () => sendToggle(),
+      },
+      {
+        label: muted ? 'Unmute microphone' : 'Mute microphone',
+        accelerator: MUTE_SHORTCUT,
+        click: () => sendMute(),
       },
       { label: `Open ${APP_NAME}`, click: () => showWindow() },
       { type: 'separator' },
@@ -188,11 +197,16 @@ function sendToggle() {
   if (mainWindow) mainWindow.webContents.send('audio:toggle');
 }
 
+function sendMute() {
+  if (mainWindow) mainWindow.webContents.send('audio:mute');
+}
+
 function registerIpc() {
   ipcMain.handle('app:info', () => ({
     platform: process.platform,
     version: app.getVersion(),
     shortcut: TOGGLE_SHORTCUT,
+    muteShortcut: MUTE_SHORTCUT,
     openAtLogin: app.getLoginItemSettings().openAtLogin,
   }));
 
@@ -214,7 +228,7 @@ function registerIpc() {
   });
 
   ipcMain.on('audio:state', (_e, state) => {
-    audioState = { enabled: Boolean(state.enabled), running: Boolean(state.running) };
+    audioState = { enabled: Boolean(state.enabled), running: Boolean(state.running), muted: Boolean(state.muted) };
     updateTray();
   });
 
@@ -234,6 +248,7 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   globalShortcut.register(TOGGLE_SHORTCUT, sendToggle);
+  globalShortcut.register(MUTE_SHORTCUT, sendMute);
 });
 
 app.on('activate', () => showWindow());

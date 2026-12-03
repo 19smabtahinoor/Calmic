@@ -22,7 +22,22 @@ module.exports = {
   productName: 'Calmic',
   copyright: 'Copyright © 2026 AnCode',
   directories: { output: 'release', buildResources: 'build' },
-  files: ['src/**/*', 'build/*.png', 'package.json'],
+  files: [
+    'src/**/*',
+    'build/*.png',
+    'package.json',
+    // Only what the app loads at run time: no source maps, type files or extra font subsets.
+    '!**/*.{map,ts,cts,mts,md}',
+    '!**/node_modules/@sapphi-red/web-noise-suppressor/dist/index.cjs',
+    '!**/node_modules/@fontsource-variable/geist/files/!(geist-latin-wght-normal.woff2)',
+    '!**/node_modules/@fontsource-variable/geist/*.css',
+  ],
+
+  // Smaller installers: maximum LZMA compression, English-only Chromium UI strings
+  // (Calmic's own interface is English) and no unused Chromium parts (scripts/after-pack.js).
+  compression: 'maximum',
+  electronLanguages: ['en-US'],
+  afterPack: './scripts/after-pack.js',
 
   win: {
     target: ['nsis'],

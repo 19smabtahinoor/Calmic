@@ -20,14 +20,51 @@
 </p>
 
 <p align="center">
-  <img src="website/app-screenshot.png" alt="Calmic removing background noise" width="320" />
+  <img src="website/app-screenshot.png" alt="The Calmic app removing background noise" width="760" />
 </p>
 
 Calmic cleans your microphone in real time. Fans, keyboard clicks, traffic, a barking dog, the air
 conditioner: the people on your call hear your voice and not the room. It works with Zoom, Google Meet,
 Microsoft Teams, Discord, Slack, WhatsApp Desktop, OBS and any other app that lets you pick a microphone.
 
-The noise removal runs on your computer. No audio is uploaded anywhere, and there is no account to create.
+After the noise is gone, Calmic can shape your voice like a broadcast microphone (equaliser, compressor,
+de-esser) or change it completely with live voice effects. Everything runs on your computer. No audio is
+uploaded anywhere, and there is no account to create.
+
+Website: [calmic.ancode.space](https://calmic.ancode.space)
+
+## Features
+
+### Noise removal
+
+- Three AI models: Maximum (GTCRN), Lite (RNNoise) and Basic (Speex)
+- Noise gate for full silence between words
+- Low cut filter (80, 120 or 160 Hz) for rumble, desk bumps and breath pops
+- Mic gain from −12 to +18 dB
+
+### Studio
+
+- Six-band equaliser (80 Hz to 10 kHz). Drag the points on the curve or use the sliders; your live voice
+  spectrum is drawn behind it
+- Compressor with threshold, ratio, attack, release, makeup gain and a gain-reduction meter
+- De-esser for harsh "s" and "sh" sounds
+- Limiter that stops shouts from clipping
+- Presets: Natural, Broadcast, Podcast, Warm and Clear
+
+### Voice effects
+
+- Twelve presets: Natural, Deep, Monster, Young, Chipmunk, Robot, Alien, Radio, Telephone, Megaphone, Cave
+  and Concert hall
+- Fine-tune pitch (±12 semitones), robot, distortion, echo, reverb and tone (full, radio, phone, megaphone)
+- Preview with Hear yourself before the call does
+
+### Everything else
+
+- Live view of your mic against what the call hears, as levels or as a spectrum
+- In and out meters, noise-removed and latency readouts
+- Record five seconds and compare your raw mic with the processed voice
+- Mute your mic from any app with **Ctrl+Alt+M** (**⌘+⌥+M** on a Mac)
+- Runs in the tray and can start at login
 
 ## Download
 
@@ -46,7 +83,7 @@ An app can't change which microphone Zoom or Meet listens to. So Calmic adds a v
 meeting app once, and from then on every call goes through Calmic.
 
 ```
-Your microphone ──► Calmic (AI noise removal) ──► Calmic Input ──► Calmic Microphone ──► Zoom / Meet / Teams
+Your microphone ──► Calmic (noise removal, studio, effects) ──► Calmic Input ──► Calmic Microphone ──► Zoom / Meet / Teams
 ```
 
 | OS      | Where Calmic Microphone comes from                        | Name in your meeting app |
@@ -84,14 +121,27 @@ removed about 10 dB of the same noise.
 4. Optional: turn the meeting app's own noise suppression down to Low or Off, since Calmic is already
    doing that work.
 
-A few other things worth knowing:
+The app has five pages:
 
-- Closing the window keeps Calmic running in the system tray.
-- **Ctrl+Alt+N** (**⌘+Alt+N** on a Mac) turns noise removal on or off from any app.
-- When noise removal is off, your voice still passes through unfiltered, so you are never muted by
-  accident.
-- Settings has a noise gate (complete silence while you aren't talking), output volume, a "hear
-  yourself" monitor and an option to start at login.
+| Page          | What it does                                                                  |
+| ------------- | ----------------------------------------------------------------------------- |
+| Overview      | On/off, live audio view, devices and quick switches                           |
+| Noise removal | AI model, noise gate, low cut, mic gain and the five-second A/B test          |
+| Studio        | Equaliser, compressor, de-esser, limiter, output volume and sound presets     |
+| Voice effects | The twelve voice presets and their fine-tune controls                         |
+| Settings      | Start at login, shortcuts, call setup guide and a reset for all sound settings |
+
+Keyboard shortcuts:
+
+| Shortcut                          | Action                         |
+| --------------------------------- | ------------------------------ |
+| **Ctrl+Alt+N** (**⌘+⌥+N** on Mac) | Noise removal on or off, from any app |
+| **Ctrl+Alt+M** (**⌘+⌥+M** on Mac) | Mute or unmute your mic, from any app |
+| **Ctrl+1** to **Ctrl+5**          | Switch pages inside Calmic     |
+
+Closing the window keeps Calmic running in the system tray. When noise removal is off your voice still
+goes through unfiltered, so you are never muted by accident. Voice effects are off until you turn them on,
+and everyone in the call hears them live.
 
 ## Run from source
 
@@ -120,20 +170,39 @@ npm run dist:linux   # -> release/Calmic.AppImage and release/Calmic.deb
 
 `npm run icon` regenerates the logo and tray icons from [scripts/make-icon.js](scripts/make-icon.js).
 
-Upload the files from `release/` to a GitHub release. The website and the download links above always
-point at the newest release.
+The installers are kept small: maximum compression, English-only Chromium language files, and
+[scripts/after-pack.js](scripts/after-pack.js) leaves out the WebGPU shader compiler, which Calmic never
+uses.
+
+## Publishing a new version
+
+1. Raise `version` in [package.json](package.json), for example to `1.2.0`.
+2. Add the version at the top of [website/changelog.json](website/changelog.json) with its date, a short
+   title and the list of changes. The website keeps every version in this file, so the version history
+   stays complete even when GitHub can't be reached.
+3. Build the installers (see above).
+4. On GitHub, create a release with the tag `v1.2.0` and upload `Calmic-Setup.exe`, `Calmic.pkg`,
+   `Calmic.AppImage` and `Calmic.deb` from `release/`.
+
+The website and the download links at the top of this page pick up the newest release by themselves.
 
 ## Website
 
-The download site is the static page in [website/](website/), with no build step. It reads every
-release from the GitHub API, so new versions appear on it without any changes to the site.
+The download site is the static page in [website/](website/), with no build step. It lists every version
+from [website/changelog.json](website/changelog.json) together with the matching GitHub release, so each
+version shows what changed and its download files. If a version has no GitHub release yet, it is still
+listed, marked "Coming soon".
 
 To put it online with [Vercel](https://vercel.com), import this repository as a new project and keep the
 default settings. [vercel.json](vercel.json) tells Vercel to publish the `website` folder as it is and to
 skip `npm install`. Vercel then redeploys on every push that changes `website/` or `vercel.json`, and
 skips pushes that only touch the app.
 
-To preview it locally, open `website/index.html` in a browser or run `npx serve website`.
+For a custom domain such as `calmic.ancode.space`, add the domain in the Vercel project's Domains settings,
+then create the DNS record Vercel shows there (for a subdomain: a `CNAME` record from `calmic` to
+`cname.vercel-dns.com`). Remove any older `A` record for the same name.
+
+To preview it locally, run `npx serve website` (opening the file directly can't load `changelog.json`).
 
 ## Project structure
 
@@ -142,15 +211,19 @@ src/main/main.js             Electron main process: window, tray, shortcut, perm
 src/main/preload.js          Bridge between the interface and the main process
 src/main/calmicDriver.js     Installs and removes Calmic Microphone on Windows and macOS
 src/main/linuxVirtualMic.js  Creates and removes the PulseAudio/PipeWire microphone on Linux
-src/renderer/audioEngine.js  Audio pipeline: microphone → AI denoiser → noise gate → volume → output
-src/renderer/renderer.js     Interface logic, device selection, setup guide
+src/renderer/audioEngine.js  Audio pipeline: mic → low cut → AI denoiser → gate → EQ → de-esser →
+                             compressor → voice effects → limiter → volume → mute → virtual mic
+src/renderer/dsp-worklet.js  Calmic's own audio processors: pitch shifter and de-esser
+src/renderer/renderer.js     Interface logic, presets, meters, device selection, setup guide
 src/renderer/index.html      Interface
 drivers/windows/             Windows kernel audio driver, install script, signing tools
 drivers/macos/               macOS Core Audio driver (a configured BlackHole build)
 build/                       Icons and the installer steps that add the driver
 electron-builder.config.js   Installer settings (includes the drivers when they are built)
 website/                     Download site, deployed to Vercel
+website/changelog.json       Every version and what changed in it
 scripts/make-icon.js         Draws the logo and tray icons
+scripts/after-pack.js        Removes unused Chromium files before the installer is built
 ```
 
 ## Contributing

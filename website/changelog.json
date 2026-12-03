@@ -1,0 +1,30 @@
+{
+  "versions": [
+    {
+      "version": "1.1.0",
+      "date": "2026-12-04",
+      "title": "Studio sound and voice effects",
+      "changes": [
+        "New compact desktop interface with Overview, Noise removal, Studio, Voice effects and Settings pages",
+        "Studio: six-band equaliser you can drag on the curve, compressor, de-esser and limiter",
+        "Sound presets: Natural, Broadcast, Podcast, Warm and Clear",
+        "Twelve voice effects, including Deep, Robot, Alien, Radio, Megaphone and Concert hall, with fine-tune controls",
+        "Record five seconds and compare your raw mic with what the call hears",
+        "Mute your mic from any app with Ctrl Alt M, also from the tray",
+        "Low cut filter and mic gain, live spectrum view, in/out meters and latency readout",
+        "Smaller installer: unused Chromium languages and parts are no longer bundled"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-04",
+      "title": "First release",
+      "changes": [
+        "Real-time AI noise removal with three models: Maximum (GTCRN), Lite (RNNoise) and Basic (Speex)",
+        "Calmic Microphone, a virtual microphone for Zoom, Google Meet, Teams and other apps",
+        "Noise gate, output volume and Hear yourself monitor",
+        "Runs in the tray, starts at login, Ctrl Alt N turns noise removal on or off"
+      ]
+    }
+  ]
+}

@@ -12,6 +12,10 @@ contextBridge.exposeInMainWorld('calmic', {
     ipcRenderer.removeAllListeners('audio:toggle');
     ipcRenderer.on('audio:toggle', () => callback());
   },
+  onMute: (callback) => {
+    ipcRenderer.removeAllListeners('audio:mute');
+    ipcRenderer.on('audio:mute', () => callback());
+  },
   driver: {
     info: () => ipcRenderer.invoke('driver:info'),
     install: () => ipcRenderer.invoke('driver:install'),
