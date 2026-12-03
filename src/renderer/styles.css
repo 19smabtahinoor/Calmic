@@ -542,6 +542,15 @@ select option {
 .panel-body .about p {
   padding-top: 10px;
 }
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 12px;
+}
+.about-links .btn {
+  margin: 0;
+}
 .about p {
   margin: 0;
   color: var(--g4);

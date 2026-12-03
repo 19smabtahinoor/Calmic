@@ -512,6 +512,8 @@ function bindEvents() {
     if (e.key === 'Escape' && $('settings').classList.contains('open')) setPanel(false);
   });
   document.addEventListener('click', (e) => {
+    const link = e.target.closest('[data-link]');
+    if (link) return api.openExternal(link.dataset.link);
     const btn = e.target.closest('[data-action]');
     if (btn) onGuideAction(btn.dataset.action);
   });

@@ -1,0 +1,5 @@
+# Only the website is deployed (see vercel.json). Keep uploads from the Vercel CLI small.
+node_modules
+release
+dist
+drivers

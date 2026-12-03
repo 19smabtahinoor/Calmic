@@ -75,5 +75,5 @@ module.exports = {
     artifactName: 'Calmic.${ext}',
   },
 
-  publish: [{ provider: 'github', releaseType: 'release' }],
+  publish: [{ provider: 'github', owner: '19smabtahinoor', repo: 'Calmic', releaseType: 'release' }],
 };

@@ -29,6 +29,9 @@ const TOGGLE_SHORTCUT = 'CommandOrControl+Alt+N';
 const ALLOWED_EXTERNAL = new Set([
   'https://vb-audio.com/Cable/',
   'https://existential.audio/blackhole/',
+  'https://github.com/19smabtahinoor/Calmic',
+  'https://www.supportkori.com/smabtahinoor',
+  'https://www.ancode.space',
 ]);
 
 // Audio must keep flowing even when the window is hidden in the tray and

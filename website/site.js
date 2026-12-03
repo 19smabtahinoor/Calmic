@@ -1,242 +1,296 @@
-(() => {
-  'use strict';
+// Calmic website: OS detection, download links and the version list, all from GitHub Releases.
+'use strict';
 
-  // ------------------------------------------------------------------ repository
-  // On GitHub Pages the address is https://OWNER.github.io/REPO/, so the
-  // repository is read from the URL. Set FALLBACK_REPO for other hosting.
-  const FALLBACK_REPO = '';
-  const repo = (() => {
-    const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
-    if (m) {
-      const name = location.pathname.split('/').filter(Boolean)[0];
-      return `${m[1]}/${name || `${m[1]}.github.io`}`;
+const REPO = '19smabtahinoor/Calmic';
+const REPO_URL = `https://github.com/${REPO}`;
+const API = `https://api.github.com/repos/${REPO}`;
+const CACHE_KEY = 'calmic.github.v1';
+const CACHE_MS = 10 * 60 * 1000;
+const SHOWN_AT_FIRST = 5;
+
+// Installer file kinds, by extension. Update files (.blockmap, latest.yml) are skipped.
+const KINDS = [
+  { key: 'exe', ext: '.exe', os: 'win', label: 'Windows', type: '.exe' },
+  { key: 'msi', ext: '.msi', os: 'win', label: 'Windows', type: '.msi' },
+  { key: 'pkg', ext: '.pkg', os: 'mac', label: 'macOS', type: '.pkg' },
+  { key: 'dmg', ext: '.dmg', os: 'mac', label: 'macOS', type: '.dmg' },
+  { key: 'appimage', ext: '.appimage', os: 'linux', label: 'Linux', type: '.AppImage' },
+  { key: 'deb', ext: '.deb', os: 'linux', label: 'Linux', type: '.deb' },
+  { key: 'rpm', ext: '.rpm', os: 'linux', label: 'Linux', type: '.rpm' },
+];
+// File names the build produces, used before the GitHub API answers.
+const DEFAULT_FILES = { exe: 'Calmic-Setup.exe', pkg: 'Calmic.pkg', appimage: 'Calmic.AppImage', deb: 'Calmic.deb' };
+const OS_NAMES = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
+const OS_ICONS = { win: 'i-windows', mac: 'i-apple', linux: 'i-linux' };
+const PRIMARY = { win: 'exe', mac: 'pkg', linux: 'appimage' };
+
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- helpers
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'className') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else node.setAttribute(k, v);
+  }
+  for (const child of children) if (child != null) node.append(child);
+  return node;
+}
+
+function icon(id, size = 15) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', `#${id}`);
+  svg.append(use);
+  return svg;
+}
+
+const kindOf = (name) => KINDS.find((k) => name.toLowerCase().endsWith(k.ext)) || null;
+const formatSize = (bytes) => `${(bytes / 1024 / 1024).toFixed(bytes > 100 * 1024 * 1024 ? 0 : 1)} MB`;
+const formatDate = (iso) =>
+  new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
+const formatCount = (n) => new Intl.NumberFormat('en', { notation: n >= 10000 ? 'compact' : 'standard' }).format(n);
+
+function detectOS() {
+  const ua = navigator.userAgent;
+  const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return null; // phones: no desktop app to offer
+  if (/Win/i.test(platform) || /Windows/i.test(ua)) return 'win';
+  if (/Mac/i.test(platform) || /Mac OS X/i.test(ua)) return 'mac';
+  if (/Linux|X11|CrOS/i.test(platform) || /Linux/i.test(ua)) return 'linux';
+  return null;
+}
+
+/** Installer assets of a release, keyed by kind. */
+function assetsOf(release) {
+  const out = {};
+  for (const asset of release.assets || []) {
+    const kind = kindOf(asset.name);
+    if (kind && !out[kind.key]) out[kind.key] = { ...kind, url: asset.browser_download_url, size: asset.size };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- GitHub data
+
+async function getJSON(url) {
+  const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+  return res.json();
+}
+
+async function loadGitHub() {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+    if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;
+  } catch {
+    /* ignore a broken cache */
+  }
+  const [repo, releases] = await Promise.all([getJSON(API), getJSON(`${API}/releases?per_page=100`)]);
+  const data = { repo, releases: (releases || []).filter((r) => !r.draft) };
+  try {
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
+  } catch {
+    /* storage full or blocked */
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------- downloads
+
+const os = detectOS();
+
+function setDownloadLinks(assets) {
+  document.querySelectorAll('[data-asset]').forEach((link) => {
+    const asset = assets && assets[link.dataset.asset];
+    if (asset) {
+      link.href = asset.url;
+      link.removeAttribute('aria-disabled');
+    } else if (!assets) {
+      // Before the API answers (or if it fails): GitHub's "latest release" link.
+      link.href = `${REPO_URL}/releases/latest/download/${DEFAULT_FILES[link.dataset.asset]}`;
+    } else {
+      link.href = `${REPO_URL}/releases`;
+      link.setAttribute('aria-disabled', 'true');
     }
-    return FALLBACK_REPO;
-  })();
-  const repoUrl = repo ? `https://github.com/${repo}` : '';
-  const assetUrl = (file) => (repo ? `${repoUrl}/releases/latest/download/${file}` : '#setup');
-
-  // ------------------------------------------------------------------ OS detection
-  const OS = {
-    win: { label: 'Windows', asset: 'Calmic-Setup.exe', note: 'Free for Windows 10 and 11.' },
-    mac: { label: 'macOS', asset: 'Calmic.dmg', note: 'Free for Macs with Apple silicon or Intel.' },
-    linux: { label: 'Linux', asset: 'Calmic.AppImage', note: 'Free AppImage for any 64-bit distribution.' },
-  };
-
-  function detectOs() {
-    const p = `${navigator.userAgentData?.platform || ''} ${navigator.platform || ''} ${navigator.userAgent}`;
-    if (/android|iphone|ipad/i.test(p)) return null; // phones and tablets
-    if (/mac/i.test(p)) return 'mac';
-    if (/linux|x11|cros/i.test(p)) return 'linux';
-    return 'win';
-  }
-
-  const detected = detectOs();
-  const primaryOs = detected || 'win';
-
-  const primary = document.getElementById('primaryDownload');
-  const primaryNote = document.getElementById('primaryNote');
-  const otherOs = document.getElementById('otherOs');
-
-  if (detected) {
-    primary.textContent = `Download for ${OS[primaryOs].label}`;
-    primary.href = assetUrl(OS[primaryOs].asset);
-    primaryNote.textContent = OS[primaryOs].note;
-  } else {
-    primary.textContent = 'See downloads';
-    primary.href = '#setup';
-    primaryNote.textContent = 'ClearVoice is a desktop app. Open this page on your computer to install it.';
-  }
-
-  const others = Object.keys(OS).filter((k) => k !== primaryOs || !detected);
-  otherOs.append(detected ? 'Also for ' : 'Available for ');
-  others.forEach((k, i) => {
-    const a = document.createElement('a');
-    a.href = '#setup';
-    a.textContent = OS[k].label;
-    a.addEventListener('click', () => selectTab(k));
-    otherOs.append(a);
-    if (i < others.length - 2) otherOs.append(', ');
-    else if (i === others.length - 2) otherOs.append(' and ');
   });
-  otherOs.append('.');
-
-  for (const a of document.querySelectorAll('[data-asset]')) a.href = assetUrl(a.dataset.asset);
-
-  const source = document.getElementById('sourceLink');
-  if (repoUrl) source.href = repoUrl;
-  else source.hidden = true;
-
-  if (primaryOs === 'mac') document.getElementById('shortcutKey').textContent = '⌘+Option+N';
-
-  // ------------------------------------------------------------------ tabs
-  const tabs = [...document.querySelectorAll('[role="tab"]')];
-
-  function selectTab(os) {
-    for (const tab of tabs) {
-      const on = tab.dataset.os === os;
-      tab.setAttribute('aria-selected', String(on));
-      tab.tabIndex = on ? 0 : -1;
-      document.getElementById(tab.getAttribute('aria-controls')).hidden = !on;
-    }
-  }
-
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => selectTab(tab.dataset.os));
-    tab.addEventListener('keydown', (e) => {
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!step) return;
-      const next = tabs[(i + step + tabs.length) % tabs.length];
-      selectTab(next.dataset.os);
-      next.focus();
-    });
+  document.querySelectorAll('[data-size]').forEach((span) => {
+    const asset = assets && assets[span.dataset.size];
+    span.textContent = asset ? formatSize(asset.size) : '';
   });
-  selectTab(primaryOs);
+}
 
-  // ------------------------------------------------------------------ latest release
-  const releaseInfo = document.getElementById('releaseInfo');
-  if (!repo) {
-    releaseInfo.textContent = 'Download links appear once the site is published on GitHub Pages.';
-  } else {
-    fetch(`https://api.github.com/repos/${repo}/releases/latest`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((rel) => {
-        const date = new Date(rel.published_at).toLocaleDateString(undefined, {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        });
-        releaseInfo.textContent = `Latest version ${rel.tag_name}, released ${date}. `;
-        const notes = document.createElement('a');
-        notes.href = rel.html_url;
-        notes.textContent = 'See what changed';
-        releaseInfo.append(notes);
-      })
-      .catch(() => {
-        releaseInfo.textContent =
-          'The first release is still being built. Downloads will work in a few minutes.';
-      });
+function setHero(latest, assets) {
+  const btn = $('heroDownload');
+  const text = $('heroDownloadText');
+  if (latest) {
+    $('heroPillText').textContent = `Version ${latest.tag_name.replace(/^v/, '')} is out`;
   }
+  if (!os) {
+    text.textContent = 'Download Calmic';
+    btn.href = '#download';
+    return;
+  }
+  $('heroIcon').firstElementChild.setAttribute('href', `#${OS_ICONS[os]}`);
+  const asset = assets ? assets[PRIMARY[os]] : null;
+  if (assets && !asset) {
+    text.textContent = 'See all downloads';
+    btn.href = '#download';
+    return;
+  }
+  text.textContent = `Download for ${OS_NAMES[os]}`;
+  btn.href = asset ? asset.url : `${REPO_URL}/releases/latest/download/${DEFAULT_FILES[PRIMARY[os]]}`;
+  const parts = [];
+  if (latest) parts.push(`Version ${latest.tag_name.replace(/^v/, '')}`);
+  if (asset) parts.push(formatSize(asset.size));
+  parts.push('Free and open source');
+  $('heroMeta').textContent = parts.join(' · ');
+}
 
-  // ------------------------------------------------------------------ the waveform compare
-  const canvas = document.getElementById('wave');
-  const stage = document.getElementById('stage');
-  const handle = document.getElementById('handle');
-  const range = document.getElementById('compareRange');
-  const ctx = canvas.getContext('2d');
-  const styles = getComputedStyle(document.documentElement);
-  const INK = styles.getPropertyValue('--ink').trim();
-  const NOISE = styles.getPropertyValue('--noise').trim();
-  const TEAL = styles.getPropertyValue('--teal').trim();
+function setNoRelease() {
+  $('heroPillText').textContent = 'First release coming soon';
+  $('heroDownloadText').textContent = 'Watch on GitHub';
+  $('heroDownload').href = REPO_URL;
+  $('heroIcon').firstElementChild.setAttribute('href', '#i-github');
+  $('heroMeta').textContent = 'Windows, macOS and Linux · Free and open source';
+  $('downloadSub').textContent = 'The first release is on its way. Star the repository to hear when it lands.';
+  document.querySelectorAll('[data-asset]').forEach((link) => {
+    link.href = `${REPO_URL}/releases`;
+    link.setAttribute('aria-disabled', 'true');
+  });
+}
 
-  // Deterministic random numbers so the picture is the same on every visit.
-  function rng(seed) {
-    return () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
+// ---------------------------------------------------------------- versions
+
+function renderRelease(release, isLatest) {
+  const assets = Object.values(assetsOf(release));
+  const title = el('div', { className: 'release-title' }, el('h3', { text: release.name || release.tag_name }));
+  if (isLatest) title.append(el('span', { className: 'tag latest', text: 'Latest' }));
+  else if (release.prerelease) title.append(el('span', { className: 'tag', text: 'Pre-release' }));
+
+  const files = el('div', { className: 'release-assets' });
+  for (const a of assets) {
+    files.append(
+      el(
+        'a',
+        { className: 'asset', href: a.url, title: `Download ${a.label} ${a.type}` },
+        icon(OS_ICONS[a.os]),
+        `${a.label} ${a.type}`,
+        el('small', { text: formatSize(a.size) }),
+      ),
+    );
+  }
+  if (!assets.length) files.append(el('span', { className: 'release-notes', text: 'Source code only' }));
+
+  return el(
+    'article',
+    { className: 'release' },
+    el(
+      'div',
+      { className: 'release-name' },
+      title,
+      el('time', { datetime: release.published_at || release.created_at, text: formatDate(release.published_at || release.created_at) }),
+    ),
+    files,
+    el('a', { className: 'release-notes', href: release.html_url, target: '_blank', rel: 'noopener', text: 'Release notes' }),
+  );
+}
+
+function renderReleases(releases, latest) {
+  const box = $('releases');
+  box.replaceChildren();
+  if (!releases.length) {
+    box.append(
+      el(
+        'div',
+        { className: 'release-empty' },
+        el('strong', { text: 'No releases yet' }),
+        'The first version of Calmic is on its way. ',
+        el('a', { href: REPO_URL, target: '_blank', rel: 'noopener', text: 'Watch the repository' }),
+        ' to be told when it is out.',
+      ),
+    );
+    return;
+  }
+  const rows = releases.map((r) => renderRelease(r, r === latest));
+  rows.forEach((row, i) => {
+    if (i >= SHOWN_AT_FIRST) row.hidden = true;
+    box.append(row);
+  });
+  const more = $('showAll');
+  if (rows.length > SHOWN_AT_FIRST) {
+    more.hidden = false;
+    more.textContent = `Show all ${rows.length} versions`;
+    more.onclick = () => {
+      rows.forEach((row) => (row.hidden = false));
+      more.hidden = true;
     };
   }
+}
 
-  // One "recording": speech made of words and pauses, plus room noise.
-  function makeSignal(count) {
-    const rand = rng(7);
-    const speech = new Float32Array(count);
-    let i = Math.floor(count * 0.04);
-    while (i < count) {
-      const wordLen = Math.floor(count * (0.025 + rand() * 0.05));
-      const loud = 0.45 + rand() * 0.5;
-      for (let k = 0; k < wordLen && i + k < count; k++) {
-        const t = k / wordLen;
-        const env = Math.sin(Math.PI * t) ** 0.6;
-        const syllables = 0.55 + 0.45 * Math.abs(Math.sin(t * Math.PI * (2 + Math.floor(rand() * 3))));
-        speech[i + k] = loud * env * syllables * (0.75 + rand() * 0.25);
-      }
-      // Short gaps between words, longer pauses between phrases.
-      i += wordLen + Math.floor(count * (rand() < 0.25 ? 0.06 + rand() * 0.05 : 0.008 + rand() * 0.02));
-    }
-    const noisy = new Float32Array(count);
-    for (let k = 0; k < count; k++) {
-      const fan = 0.2 + rand() * 0.16;
-      const typing = rand() < 0.035 ? 0.3 + rand() * 0.35 : 0;
-      noisy[k] = Math.min(1, Math.max(speech[k], fan + typing) + speech[k] * 0.25);
-    }
-    return { speech, noisy };
+function renderError() {
+  $('releases').replaceChildren(
+    el(
+      'div',
+      { className: 'release-empty' },
+      el('strong', { text: 'Couldn’t load versions right now' }),
+      'GitHub may be busy. ',
+      el('a', { href: `${REPO_URL}/releases`, target: '_blank', rel: 'noopener', text: 'See all versions on GitHub' }),
+      '.',
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- repository stats
+
+function renderRepo(repo, releases) {
+  if (!repo) return;
+  $('statStars').textContent = formatCount(repo.stargazers_count);
+  const stars = $('headerStars');
+  stars.textContent = formatCount(repo.stargazers_count);
+  stars.hidden = false;
+  if (repo.license && repo.license.spdx_id && repo.license.spdx_id !== 'NOASSERTION') {
+    $('statLicense').textContent = repo.license.spdx_id;
   }
+  const downloads = releases.reduce(
+    (sum, r) => sum + (r.assets || []).filter((a) => kindOf(a.name)).reduce((s, a) => s + a.download_count, 0),
+    0,
+  );
+  $('statDownloads').textContent = formatCount(downloads);
+}
 
-  let bars = { speech: new Float32Array(0), noisy: new Float32Array(0) };
-  let split = 0.5;
-  const BAR = 3;
-  const GAP = 2;
+// ---------------------------------------------------------------- start
 
-  function resize() {
-    const dpr = window.devicePixelRatio || 1;
-    const w = stage.clientWidth;
-    const h = stage.clientHeight;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    bars = makeSignal(Math.ceil(w / (BAR + GAP)));
-    draw();
+(async function init() {
+  $('year').textContent = new Date().getFullYear();
+  if (os) document.querySelector(`.platform[data-os="${os}"]`)?.classList.add('is-current');
+  setDownloadLinks(null);
+  setHero(null, null);
+
+  let data;
+  try {
+    data = await loadGitHub();
+  } catch {
+    renderError();
+    return;
   }
+  const { repo, releases } = data;
+  renderRepo(repo, releases);
 
-  function draw() {
-    const w = stage.clientWidth;
-    const h = stage.clientHeight;
-    const mid = h / 2;
-    const maxH = h * 0.42;
-    const splitX = w * split;
-    ctx.clearRect(0, 0, w, h);
-
-    for (let i = 0; i < bars.noisy.length; i++) {
-      const x = i * (BAR + GAP);
-      if (x + BAR <= splitX) {
-        // Noisy side: speech in ink, the noise floor in grey.
-        const n = bars.noisy[i] * maxH;
-        const s = bars.speech[i] * maxH;
-        ctx.fillStyle = NOISE;
-        ctx.fillRect(x, mid - n, BAR, n * 2);
-        if (s > 0) {
-          ctx.fillStyle = INK;
-          ctx.fillRect(x, mid - s, BAR, s * 2);
-        }
-      } else {
-        // Clean side: only the voice, with a flat line where there is silence.
-        const s = bars.speech[i] * maxH;
-        ctx.fillStyle = TEAL;
-        ctx.fillRect(x, mid - Math.max(s, 0.75), BAR, Math.max(s * 2, 1.5));
-      }
-    }
-    handle.style.left = `${split * 100}%`;
+  const latest = releases.find((r) => !r.prerelease) || releases[0];
+  renderReleases(releases, latest);
+  if (!latest) {
+    setNoRelease();
+    return;
   }
-
-  function setSplit(value) {
-    split = Math.min(1, Math.max(0, value));
-    range.value = String(Math.round(split * 100));
-    draw();
-  }
-
-  range.addEventListener('input', () => {
-    intro.cancelled = true;
-    setSplit(Number(range.value) / 100);
-  });
-  new ResizeObserver(resize).observe(stage);
-
-  // One introductory sweep: the divider glides across and reveals the clean voice.
-  const intro = { cancelled: false };
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reduceMotion) {
-    const from = 0.94;
-    const to = 0.5;
-    const start = performance.now() + 500;
-    const duration = 1600;
-    setSplit(from);
-    const tick = (now) => {
-      if (intro.cancelled) return;
-      const t = Math.min(1, Math.max(0, (now - start) / duration));
-      const eased = 1 - (1 - t) ** 3;
-      setSplit(from + (to - from) * eased);
-      if (t < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
+  const assets = assetsOf(latest);
+  setDownloadLinks(assets);
+  setHero(latest, assets);
 })();
