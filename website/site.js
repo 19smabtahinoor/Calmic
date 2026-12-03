@@ -180,9 +180,9 @@ function renderRelease(release, isLatest) {
     files.append(
       el(
         'a',
-        { className: 'asset', href: a.url, title: `Download ${a.label} ${a.type}` },
+        { className: 'asset', href: a.url, title: `Download for ${a.label} (${a.type})`, 'aria-label': `Download for ${a.label} (${a.type}), ${formatSize(a.size)}` },
         icon(OS_ICONS[a.os]),
-        `${a.label} ${a.type}`,
+        a.type,
         el('small', { text: formatSize(a.size) }),
       ),
     );

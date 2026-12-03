@@ -19,6 +19,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 80px;
@@ -257,29 +261,13 @@ h1 {
   display: grid;
   place-items: center;
 }
-.hero-wave {
+.hero-visual::before {
+  content: "";
   position: absolute;
-  inset: 50% -10% auto;
-  width: 120%;
-  height: 46%;
-  transform: translateY(-50%);
-  overflow: visible;
-}
-.hero-wave path {
-  fill: none;
-  stroke: var(--g3);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: draw 2.4s cubic-bezier(0.65, 0, 0.35, 1) 0.2s forwards;
-}
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
-  }
+  inset: 8% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.09), transparent);
+  filter: blur(10px);
 }
 .hero-shot {
   position: relative;
@@ -469,7 +457,7 @@ h1 {
 }
 .release {
   display: grid;
-  grid-template-columns: 220px 1fr auto;
+  grid-template-columns: 200px 1fr auto;
   align-items: center;
   gap: 24px;
   padding: 22px 28px;
@@ -866,12 +854,8 @@ h1 {
   html {
     scroll-behavior: auto;
   }
-  .hero-wave path,
   .steam,
   .skeleton {
     animation: none;
-  }
-  .hero-wave path {
-    stroke-dashoffset: 0;
   }
 }

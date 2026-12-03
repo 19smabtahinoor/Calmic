@@ -20,6 +20,7 @@ if (process.argv.some((a) => /--win|-w\b/.test(a)) && !hasWinDriver) {
 module.exports = {
   appId: 'com.calmic.app',
   productName: 'Calmic',
+  copyright: 'Copyright © 2026 AnCode',
   directories: { output: 'release', buildResources: 'build' },
   files: ['src/**/*', 'build/*.png', 'package.json'],
 
@@ -71,7 +72,7 @@ module.exports = {
     ],
     category: 'AudioVideo',
     icon: 'build/icon.png',
-    maintainer: 'Calmic',
+    maintainer: 'AnCode (https://www.ancode.space)',
     artifactName: 'Calmic.${ext}',
   },
 
