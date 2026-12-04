@@ -1,20 +1,32 @@
 // electron-builder configuration for Calmic.
-// The "Calmic Microphone" driver is bundled only when it has been built:
-//   Windows: drivers/windows/package/CalmicAudio.inf (+ .sys, .cat), see drivers/windows/SIGNING.md
+// Calmic ships its own "Calmic Microphone" driver:
+//   Windows: drivers/windows/package/ holds the Microsoft-signed driver (see drivers/README.md).
+//            Until it exists, the test-signed build from "npm run driver:win"
+//            (drivers/windows/package-testsigned/) is bundled. That one only loads on PCs in
+//            Windows test mode.
 //   macOS:   build/macos-driver/CalmicAudio.driver, made by drivers/macos/build-driver.sh
-// Without it the app still works with VB-Cable / BlackHole.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
-const winDriver = path.join(__dirname, 'drivers', 'windows', 'package', 'CalmicAudio.inf');
+const SIGNED_WIN_DIR = 'drivers/windows/package';
+const TEST_WIN_DIR = 'drivers/windows/package-testsigned';
+const winDriverDir = [SIGNED_WIN_DIR, TEST_WIN_DIR].find((dir) =>
+  fs.existsSync(path.join(__dirname, dir, 'CalmicAudio.inf')),
+);
 const macDriver = path.join(__dirname, 'build', 'macos-driver', 'CalmicAudio.driver');
-const hasWinDriver = fs.existsSync(winDriver);
+const hasWinDriver = Boolean(winDriverDir);
 const hasMacDriver = fs.existsSync(macDriver);
 
-if (process.argv.some((a) => /--win|-w\b/.test(a)) && !hasWinDriver) {
-  console.warn('[calmic] No Windows driver package found: building without Calmic Microphone.');
+if (process.argv.some((a) => /--win|-w\b/.test(a))) {
+  if (!hasWinDriver) {
+    throw new Error('[calmic] Calmic Microphone is missing. Run "npm run driver:win" first (see drivers/README.md).');
+  }
+  if (winDriverDir === TEST_WIN_DIR) {
+    console.warn('[calmic] Bundling the TEST-SIGNED Calmic Microphone driver: it only loads on PCs in Windows test mode.');
+    console.warn('[calmic] Put the Microsoft-signed driver in drivers/windows/package before publishing a release.');
+  }
 }
 
 module.exports = {
@@ -45,7 +57,7 @@ module.exports = {
     artifactName: 'Calmic-Setup.${ext}',
     extraResources: hasWinDriver
       ? [
-          { from: 'drivers/windows/package', to: 'driver/package' },
+          { from: winDriverDir, to: 'driver/package' },
           { from: 'drivers/windows/install-driver.ps1', to: 'driver/install-driver.ps1' },
         ]
       : [],

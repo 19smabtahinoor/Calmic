@@ -18,9 +18,13 @@ const KINDS = [
   { key: 'deb', ext: '.deb', os: 'linux', label: 'Linux', type: '.deb' },
   { key: 'rpm', ext: '.rpm', os: 'linux', label: 'Linux', type: '.rpm' },
 ];
-// Until the GitHub API confirms a file exists, links open the newest release page. A direct
-// .../releases/latest/download/<file> link would 404 when no release has that file yet.
+// Until the GitHub API answers (or when it can't be reached), links use GitHub's "latest release"
+// address. Files every release carries get a direct download; others open the release page,
+// because .../releases/latest/download/<file> would 404 for a file that release doesn't have.
 const LATEST_PAGE = `${REPO_URL}/releases/latest`;
+const ALWAYS_PUBLISHED = { exe: 'Calmic-Setup.exe' };
+const latestLink = (kind) =>
+  ALWAYS_PUBLISHED[kind] ? `${REPO_URL}/releases/latest/download/${ALWAYS_PUBLISHED[kind]}` : LATEST_PAGE;
 const OS_NAMES = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
 const OS_ICONS = { win: 'i-windows', mac: 'i-apple', linux: 'i-linux' };
 const PRIMARY = { win: 'exe', mac: 'pkg', linux: 'appimage' };
@@ -115,8 +119,8 @@ function setDownloadLinks(assets) {
       link.href = asset.url;
       link.removeAttribute('aria-disabled');
     } else if (!assets) {
-      // Before the API answers (or if it fails): the newest release page.
-      link.href = LATEST_PAGE;
+      // Before the API answers (or if it fails): GitHub's latest release.
+      link.href = latestLink(link.dataset.asset);
     } else {
       link.href = `${REPO_URL}/releases`;
       link.setAttribute('aria-disabled', 'true');
@@ -128,12 +132,17 @@ function setDownloadLinks(assets) {
   });
 }
 
-function setHero(latest, assets) {
+/** Shows the current version ("v1.2.0") in the hero and the Download section. */
+function showVersion(version) {
+  const v = `v${bare(version)}`;
+  $('heroPillText').textContent = `${v} is out · see what’s new`;
+  $('downloadSub').textContent = `Current version ${v}. Free for Windows, macOS and Linux.`;
+}
+
+function setHero(latest, assets, version) {
   const btn = $('heroDownload');
   const text = $('heroDownloadText');
-  if (latest) {
-    $('heroPillText').textContent = `Version ${latest.tag_name.replace(/^v/, '')} is out`;
-  }
+  if (version) showVersion(version);
   if (!os) {
     text.textContent = 'Download Calmic';
     btn.href = '#download';
@@ -147,9 +156,9 @@ function setHero(latest, assets) {
     return;
   }
   text.textContent = `Download for ${OS_NAMES[os]}`;
-  btn.href = asset ? asset.url : LATEST_PAGE;
+  btn.href = asset ? asset.url : latestLink(PRIMARY[os]);
   const parts = [];
-  if (latest) parts.push(`Version ${latest.tag_name.replace(/^v/, '')}`);
+  if (version) parts.push(`v${bare(version)}`);
   if (asset) parts.push(formatSize(asset.size));
   parts.push('Free and open source');
   $('heroMeta').textContent = parts.join(' · ');
@@ -214,7 +223,7 @@ function mergeVersions(releases, changelog) {
   return [...byVersion.values()].sort((a, b) => compareVersions(b.version, a.version));
 }
 
-function renderRelease(item, tag, githubDown) {
+function renderRelease(item, tag, githubDown, upcoming) {
   const { version, entry, release } = item;
   const title = el('div', { className: 'release-title' }, el('h3', { text: `Calmic ${version}` }));
   if (tag) title.append(el('span', { className: tag === 'Latest' ? 'tag latest' : 'tag', text: tag }));
@@ -240,7 +249,8 @@ function renderRelease(item, tag, githubDown) {
       el('a', { className: 'asset', href: `${REPO_URL}/releases/tag/v${version}`, target: '_blank', rel: 'noopener' }, icon('i-github'), 'Downloads on GitHub'),
     );
   } else {
-    files.append(el('span', { className: 'release-pending', text: 'Installers are on their way' }));
+    const note = upcoming ? 'Installers are on their way' : 'No installers published for this version';
+    files.append(el('span', { className: 'release-pending', text: note }));
   }
 
   const row = el(
@@ -284,11 +294,13 @@ function renderReleases(items, latest, githubDown) {
     return;
   }
   const rows = items.map((item, i) => {
+    // Only a version newer than the latest GitHub release can still be on its way.
+    const upcoming = !item.release && (!latest || compareVersions(item.version, latest.tag_name.replace(/^v/, '')) > 0);
     let tag = '';
     if (item.release) tag = item.release === latest ? 'Latest' : item.release.prerelease ? 'Pre-release' : '';
     else if (githubDown) tag = i === 0 ? 'Latest' : '';
-    else tag = 'Coming soon';
-    return renderRelease(item, tag, githubDown);
+    else if (upcoming) tag = 'Coming soon';
+    return renderRelease(item, tag, githubDown, upcoming);
   });
   rows.forEach((row, i) => {
     if (i >= SHOWN_AT_FIRST) row.hidden = true;
@@ -344,7 +356,8 @@ function renderRepo(repo, releases) {
   renderReleases(mergeVersions(releases, changelog), latest, !data);
 
   if (!data) {
-    if (changelog[0]) $('heroPillText').textContent = `What’s new in ${bare(changelog[0].version)}`;
+    // GitHub unreachable: the newest version in this site's changelog is the current one.
+    if (changelog[0]) setHero(null, null, changelog[0].version);
     return;
   }
   renderRepo(data.repo, releases);
@@ -354,5 +367,5 @@ function renderRepo(repo, releases) {
   }
   const assets = assetsOf(latest);
   setDownloadLinks(assets);
-  setHero(latest, assets);
+  setHero(latest, assets, latest.tag_name);
 })();

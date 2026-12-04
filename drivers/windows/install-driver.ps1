@@ -9,7 +9,8 @@
   uses. It must run elevated and as a 64-bit process.
 
   Exit codes: 0 success, 1 failure, 2 not elevated, 3 driver files missing, 4 unsupported OS,
-              5 installed but Windows asks for a restart.
+              5 installed but Windows asks for a restart, 6 Windows blocked the driver because
+              Microsoft hasn't signed it.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File install-driver.ps1 -Action install
@@ -162,6 +163,13 @@ function Invoke-Install {
 
     Write-Result 'installing the driver'
     $reboot = [CalmicSetupApi]::InstallDriver($HardwareId, (Resolve-Path $inf).Path)
+
+    # Problem code 52 (CM_PROB_UNSIGNED_DRIVER): Windows refused to load the driver because
+    # Microsoft hasn't signed it (a test-signed build on a PC that isn't in test mode).
+    foreach ($device in @(Get-CalmicDevices)) {
+        $problem = (Get-PnpDeviceProperty -InstanceId $device.InstanceId -KeyName 'DEVPKEY_Device_ProblemCode' -ErrorAction SilentlyContinue).Data
+        if ($problem -eq 52) { Write-Result 'Windows blocked the driver: it is not signed by Microsoft'; exit 6 }
+    }
     if ($reboot) { Write-Result 'installed, restart required'; exit 5 }
     Write-Result 'installed'
     exit 0

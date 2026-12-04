@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.2.0",
+      "date": "2026-12-04",
+      "title": "Calmic's own microphone",
+      "changes": [
+        "The installer sets up Calmic Microphone, Calmic's own virtual microphone. No VB-Cable or other download is needed",
+        "If Windows blocks the microphone driver, the installer and the app now say so plainly",
+        "The Calmic Microphone driver builds with Visual Studio 2022 and the latest Windows Driver Kit"
+      ]
+    },
+    {
       "version": "1.1.0",
       "date": "2026-12-04",
       "title": "Studio sound and voice effects",

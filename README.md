@@ -92,11 +92,13 @@ Your microphone ──► Calmic (noise removal, studio, effects) ──► Calm
 | macOS   | Calmic's own audio driver, installed by the `.pkg`        | `Calmic Microphone`      |
 | Linux   | A PulseAudio/PipeWire device Calmic creates with one click | `Calmic_Microphone`      |
 
-The Windows and macOS drivers need to be signed (by Microsoft and Apple) before they can ship in an
-installer; [drivers/README.md](drivers/README.md) explains the process. A build without the driver still
-works: it uses the free [VB-Cable](https://vb-audio.com/Cable/) (Windows) or
-[BlackHole](https://existential.audio/blackhole/) (macOS) instead, and the app walks you through
-installing it.
+Users don't install VB-Cable or anything else: the Calmic installer sets up Calmic Microphone itself.
+
+Windows only loads kernel drivers that Microsoft has signed. `npm run driver:win` makes a
+**test-signed** driver, which loads only on PCs in Windows test mode. `npm run dist:win` bundles the
+Microsoft-signed driver from `drivers/windows/package/` when it's there, otherwise the test-signed
+one (with a warning). Get the driver signed before publishing a release:
+[drivers/README.md](drivers/README.md) explains the process.
 
 ### Noise removal modes
 

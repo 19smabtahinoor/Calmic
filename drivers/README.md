@@ -12,8 +12,9 @@ Calmic app ──► "Calmic Input" ──(loopback)──► "Calmic Microphone
 | macOS   | `CalmicAudio.driver` Core Audio plug-in  | BlackHole v0.7.1 (GPL-3.0), configured by `macos/calmic-driver-config.h` | `.pkg` installer (`build/pkg-scripts/postinstall`) and Calmic Settings |
 | Linux   | none needed                              | PulseAudio / PipeWire modules   | Calmic itself (`src/main/linuxVirtualMic.js`) |
 
-When a driver hasn't been built, `electron-builder.config.js` leaves it out and the app falls back to
-VB-Cable / BlackHole instructions.
+`npm run dist:win` bundles the Microsoft-signed driver from `windows/package/`, or the test-signed one
+from `windows/package-testsigned/` (with a warning) until the signed one exists, and stops if neither
+has been built. There is no third-party fallback.
 
 ---
 

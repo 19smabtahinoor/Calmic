@@ -14,6 +14,8 @@
     Pop $0
     ${If} $0 == "5"
       SetRebootFlag true
+    ${ElseIf} $0 == "6"
+      MessageBox MB_ICONEXCLAMATION|MB_OK "Calmic is installed, but Windows blocked Calmic Microphone because this copy of the driver is not signed by Microsoft yet." /SD IDOK
     ${ElseIf} $0 != "0"
       MessageBox MB_ICONEXCLAMATION|MB_OK "Calmic is installed, but Calmic Microphone could not be set up (code $0).$\r$\n$\r$\nOpen Calmic, go to Settings and choose Install Calmic Microphone to try again." /SD IDOK
     ${EndIf}

@@ -22,19 +22,15 @@ function firstExisting(paths) {
   return paths.find((p) => fs.existsSync(p)) || null;
 }
 
-/** Folder holding install-driver.ps1 and package/ (Windows). */
-function windowsDriverDir() {
+/** install-driver.ps1 and the folder with CalmicAudio.inf/.sys/.cat (Windows). */
+function windowsDriver() {
+  const source = path.join(APP_ROOT, 'drivers', 'windows'); // running from source
   const candidates = [
-    path.join(process.resourcesPath, 'driver'),
-    path.join(APP_ROOT, 'drivers', 'windows'), // running from source
+    { script: path.join(process.resourcesPath, 'driver', 'install-driver.ps1'), dir: path.join(process.resourcesPath, 'driver', 'package') },
+    { script: path.join(source, 'install-driver.ps1'), dir: path.join(source, 'package') },
+    { script: path.join(source, 'install-driver.ps1'), dir: path.join(source, 'package-testsigned') },
   ];
-  return (
-    candidates.find(
-      (dir) =>
-        fs.existsSync(path.join(dir, 'install-driver.ps1')) &&
-        fs.existsSync(path.join(dir, 'package', 'CalmicAudio.inf')),
-    ) || null
-  );
+  return candidates.find((c) => fs.existsSync(c.script) && fs.existsSync(path.join(c.dir, 'CalmicAudio.inf'))) || null;
 }
 
 /** The CalmicAudio.driver bundle inside the app (macOS). */
@@ -47,7 +43,7 @@ function macDriverBundle() {
 
 /** Whether this copy of Calmic carries its own driver. */
 function info() {
-  if (process.platform === 'win32') return { bundled: Boolean(windowsDriverDir()) };
+  if (process.platform === 'win32') return { bundled: Boolean(windowsDriver()) };
   if (process.platform === 'darwin') {
     return {
       bundled: Boolean(macDriverBundle()),
@@ -71,15 +67,14 @@ const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const shQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 async function windowsAction(action) {
-  const dir = windowsDriverDir();
-  if (!dir) return { ok: false, error: 'This copy of Calmic does not include the Calmic Microphone driver.' };
-  const script = path.join(dir, 'install-driver.ps1');
+  const driver = windowsDriver();
+  if (!driver) return { ok: false, error: 'This copy of Calmic does not include the Calmic Microphone driver.' };
   const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 
   // Start-Process -Verb RunAs shows the UAC prompt and returns the script's exit code.
   const inner = [
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
-    '-File', `"${script}"`, '-Action', action,
+    '-File', `"${driver.script}"`, '-Action', action, '-DriverDir', `"${driver.dir}"`,
   ].map(psQuote).join(',');
   const command =
     `try { $p = Start-Process -FilePath ${psQuote(powershell)} -ArgumentList ${inner} ` +
@@ -90,6 +85,7 @@ async function windowsAction(action) {
     1223: 'Administrator permission was not given.',
     3: 'The driver files are missing from this copy of Calmic.',
     4: 'Calmic Microphone needs 64-bit Windows 10 (version 2004) or newer.',
+    6: 'Windows blocked Calmic Microphone because this copy of the driver is not signed by Microsoft yet.',
   };
   if (code === 0) return { ok: true };
   if (code === 5) return { ok: true, restart: true };

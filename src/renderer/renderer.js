@@ -123,7 +123,6 @@ function meetingMicName(outputLabel) {
 }
 
 const currentOutputLabel = () => outputs.find((d) => d.deviceId === settings.outputId)?.label || '';
-const hasVirtualDevice = () => outputs.some((d) => VIRTUAL_OUTPUT.test(d.label));
 const hasCalmicDevice = () => outputs.some((d) => CALMIC_OUTPUT.test(d.label));
 // Calmic's own device first, then other virtual cables, then speakers.
 const outputRank = (d) => (CALMIC_OUTPUT.test(d.label) ? 2 : VIRTUAL_OUTPUT.test(d.label) ? 1 : 0);
@@ -205,25 +204,6 @@ function renderVirtualHint() {
 
 // ---------------------------------------------------------------- setup guide
 
-function driverInfo() {
-  if (info.platform === 'darwin') {
-    return {
-      name: 'BlackHole 2ch',
-      url: 'https://existential.audio/blackhole/',
-      extra: 'Or run <code>brew install blackhole-2ch</code> in Terminal.',
-      sendTo: 'BlackHole 2ch',
-      mic: 'BlackHole 2ch',
-    };
-  }
-  return {
-    name: 'VB-Cable',
-    url: 'https://vb-audio.com/Cable/',
-    extra: 'Unzip it, right-click <code>VBCABLE_Setup_x64.exe</code>, choose Run as administrator, then restart.',
-    sendTo: 'CABLE Input',
-    mic: 'CABLE Output',
-  };
-}
-
 function guideHtml() {
   const where = '<small>Zoom: Settings, Audio. Meet: Settings, Audio. Teams: Settings, Devices.</small>';
   if (info.platform === 'linux') {
@@ -257,15 +237,13 @@ function guideHtml() {
       </ol>`;
   }
 
-  // Builds without the bundled driver: a free third-party virtual cable.
-  const d = driverInfo();
-  const installed = hasVirtualDevice();
+  // A copy built without the driver (only happens in development builds).
   return `
     <ol class="steps">
-      <li>${installed ? `<b>${d.name}</b> is installed.` : `Install the free <b>${d.name}</b> driver, one time only.`}
-        ${installed ? '' : `<br/><button class="btn" data-action="driver">Download ${d.name}</button><small>${d.extra}</small>`}</li>
-      <li>Send clean audio to <code>${d.sendTo}</code>.</li>
-      <li>In your call app, choose <code>${d.mic}</code> as the microphone.${where}</li>
+      <li>This copy of Calmic was built without <b>Calmic Microphone</b>.<br/>
+        <button class="btn" data-action="get-calmic">Download Calmic</button><small>The installer from the website includes it.</small></li>
+      <li>Send clean audio to <code>Calmic Input</code>.</li>
+      <li>In your call app, choose <code>Calmic Microphone</code> as the microphone.${where}</li>
     </ol>`;
 }
 
@@ -319,7 +297,7 @@ async function driverAction(action) {
 }
 
 async function onGuideAction(action) {
-  if (action === 'driver') return api.openExternal(driverInfo().url);
+  if (action === 'get-calmic') return api.openExternal('https://calmic.ancode.space/#download');
   if (action === 'driver-install' || action === 'driver-uninstall') return driverAction(action);
   const result = await api.linux[action === 'linux-create' ? 'create' : 'remove']();
   if (!result.ok) showError(result.error);

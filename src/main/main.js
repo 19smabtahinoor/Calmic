@@ -28,8 +28,7 @@ const MUTE_SHORTCUT = 'CommandOrControl+Alt+M';
 
 // Links the renderer is allowed to open in the system browser.
 const ALLOWED_EXTERNAL = new Set([
-  'https://vb-audio.com/Cable/',
-  'https://existential.audio/blackhole/',
+  'https://calmic.ancode.space/#download',
   'https://github.com/19smabtahinoor/Calmic',
   'https://www.supportkori.com/smabtahinoor',
   'https://www.ancode.space',
