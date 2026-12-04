@@ -6,7 +6,7 @@
 
 <p align="center">
   AI background noise removal for every meeting app.<br />
-  Free and open source for Windows, macOS and Linux.
+  Free and open source. Current version: <b>v1.2.0</b> for Windows.
 </p>
 
 <p align="center">
@@ -70,39 +70,48 @@ Website: [calmic.ancode.space](https://calmic.ancode.space)
 
 | Platform | File | Requirements |
 | -------- | ---- | ------------ |
-| Windows  | [Calmic-Setup.exe](https://github.com/19smabtahinoor/Calmic/releases/latest/download/Calmic-Setup.exe) | Windows 10 or 11, 64-bit |
-| macOS    | [Calmic.pkg](https://github.com/19smabtahinoor/Calmic/releases/latest/download/Calmic.pkg) | macOS 12 or later, Apple silicon or Intel |
-| Linux    | [Calmic.AppImage](https://github.com/19smabtahinoor/Calmic/releases/latest/download/Calmic.AppImage) or [Calmic.deb](https://github.com/19smabtahinoor/Calmic/releases/latest/download/Calmic.deb) | x64, PulseAudio or PipeWire |
+| Windows  | [Calmic-Setup.exe](https://github.com/19smabtahinoor/Calmic/releases/latest/download/Calmic-Setup.exe) (v1.2.0, about 101 MB) | Windows 10 (version 2004) or 11, 64-bit |
+| macOS    | Not published yet. [Build it from source](#build-the-installers) on a Mac | macOS 12 or later, Apple silicon or Intel |
+| Linux    | Not published yet. [Build it from source](#build-the-installers) on Linux | x64, PulseAudio or PipeWire |
 
-Older versions are on the [releases page](https://github.com/19smabtahinoor/Calmic/releases).
+Every version, with what changed in it, is listed on the [website](https://calmic.ancode.space/#versions)
+and the [releases page](https://github.com/19smabtahinoor/Calmic/releases).
 
 ## How it works
 
-An app can't change which microphone Zoom or Meet listens to. So Calmic adds a virtual microphone,
-**Calmic Microphone**, and sends your cleaned-up voice into it. You choose Calmic Microphone in your
-meeting app once, and from then on every call goes through Calmic.
+An app can't change which microphone Zoom or Meet listens to. So Calmic sends your cleaned-up voice
+into a virtual microphone, and you choose that microphone in your meeting app once. From then on every
+call goes through Calmic.
 
 ```
-Your microphone ──► Calmic (noise removal, studio, effects) ──► Calmic Input ──► Calmic Microphone ──► Zoom / Meet / Teams
+Your microphone ──► Calmic (noise removal, studio, effects) ──► virtual cable ──► Zoom / Meet / Teams
 ```
 
-| OS      | Where Calmic Microphone comes from                        | Name in your meeting app |
-| ------- | --------------------------------------------------------- | ------------------------ |
-| Windows | Calmic's own audio driver, installed by the installer     | `Calmic Microphone`      |
-| macOS   | Calmic's own audio driver, installed by the `.pkg`        | `Calmic Microphone`      |
-| Linux   | A PulseAudio/PipeWire device Calmic creates with one click | `Calmic_Microphone`      |
+Which virtual microphone you get depends on your system:
 
-Until Microsoft has signed the Windows driver, Windows refuses to install it. Calmic checks this
-without asking for admin rights and, when Calmic Microphone isn't available, the setup card walks
-the user through the free [VB-Cable](https://vb-audio.com/Cable/) instead ("CABLE Input" → "CABLE
-Output"). On macOS without the bundled driver it uses [BlackHole](https://existential.audio/blackhole/).
-Once the signed driver is in `drivers/windows/package/`, new installs get Calmic Microphone.
+| OS      | Virtual microphone today                                   | Calmic sends to   | Choose in your meeting app |
+| ------- | ---------------------------------------------------------- | ----------------- | -------------------------- |
+| Windows | The free [VB-Cable](https://vb-audio.com/Cable/); the app shows the steps | `CABLE Input`     | `CABLE Output`             |
+| Windows, later | Calmic's own driver, installed with one click        | `Calmic Input`    | `Calmic Microphone`        |
+| macOS   | The free [BlackHole 2ch](https://existential.audio/blackhole/); the app shows the steps | `BlackHole 2ch`   | `BlackHole 2ch`            |
+| Linux   | A PulseAudio/PipeWire device Calmic creates with one click | `Calmic_Input`    | `Calmic_Microphone`        |
 
-Windows only loads kernel drivers that Microsoft has signed. `npm run driver:win` makes a
-**test-signed** driver, which loads only on PCs in Windows test mode. `npm run dist:win` bundles the
-Microsoft-signed driver from `drivers/windows/package/` when it's there, otherwise the test-signed
-one (with a warning). Get the driver signed before publishing a release:
-[drivers/README.md](drivers/README.md) explains the process.
+### Calmic Microphone: status
+
+Calmic has its own Windows audio driver, **Calmic Microphone** ([drivers/windows/](drivers/windows/)).
+It builds, and its INF passes Microsoft's signing checks, but Windows 10 and 11 only load kernel
+drivers that Microsoft has signed, and this one isn't signed yet. So today:
+
+- When Calmic starts, it checks (without admin rights) whether Windows trusts the bundled driver. On
+  ordinary PCs it doesn't, so the setup card shows the VB-Cable steps instead of an install button
+  that could only fail. The installer skips the driver quietly in the same case.
+- Once the Microsoft-signed driver is in `drivers/windows/package/` and the installer is rebuilt, the
+  same check passes and new installs get the one-click **Install Calmic Microphone**. Nothing else in
+  the app has to change.
+
+Getting it signed needs an EV code-signing certificate and a Microsoft Partner Center hardware
+account; [drivers/README.md](drivers/README.md) walks through it, and through testing the test-signed
+driver in a virtual machine.
 
 ### Noise removal modes
 
@@ -183,7 +192,7 @@ uses.
 
 ## Publishing a new version
 
-1. Raise `version` in [package.json](package.json), for example to `1.2.0`.
+1. Raise `version` in [package.json](package.json), for example from `1.2.0` to `1.3.0`.
 2. Add the version at the top of [website/changelog.json](website/changelog.json) with its date, a short
    title and the list of changes. The website keeps every version in this file, so the version history
    stays complete even when GitHub can't be reached.
@@ -191,10 +200,12 @@ uses.
 4. Publish the installers as a GitHub release. They never go into git: GitHub refuses files over 100 MB
    in a repository, while files attached to a release can be up to 2 GB. Either:
    - run `npm run publish:release` with a `GH_TOKEN` set (a token with "Contents: Read and write" on this
-     repository). It creates the release `v1.2.0` with notes from `changelog.json` and uploads whatever
+     repository). It creates the release `v1.3.0` with notes from `changelog.json` and uploads whatever
      installers are in `release/`. Run it again on the Mac and on Linux to add their installers; or
-   - on GitHub, open Releases → Draft a new release, use the tag `v1.2.0`, and drag `Calmic-Setup.exe`,
-     `Calmic.pkg`, `Calmic.AppImage` and `Calmic.deb` from `release/` into the files box.
+   - on GitHub, open Releases → Draft a new release, use the tag `v1.3.0`, and drag `Calmic-Setup.exe`
+     (and `Calmic.pkg`, `Calmic.AppImage`, `Calmic.deb` once they are built) from `release/` into the files box.
+   - To fix a release that's already out, edit it on GitHub, delete the old `Calmic-Setup.exe` and drag in
+     the new one, or run `npm run publish:release` again: it replaces files that have the same name.
 
 The website and the download links at the top of this page pick up the newest release by themselves.
 
@@ -202,8 +213,13 @@ The website and the download links at the top of this page pick up the newest re
 
 The download site is the static page in [website/](website/), with no build step. It lists every version
 from [website/changelog.json](website/changelog.json) together with the matching GitHub release, so each
-version shows what changed and its download files. If a version has no GitHub release yet, it is still
-listed, marked "Coming soon".
+version shows what changed and its download files. A version newer than the latest release is marked
+"Coming soon"; an older one without a release says "No installers published for this version".
+
+The page shows the current version (for example "v1.2.0 is out") from the latest GitHub release. When
+GitHub's API can't be reached or is rate-limited (60 requests an hour per visitor), it falls back to the
+newest version in `changelog.json`, and the Windows button still downloads the latest
+`Calmic-Setup.exe` directly.
 
 To put it online with [Vercel](https://vercel.com), import this repository as a new project and keep the
 default settings. [vercel.json](vercel.json) tells Vercel to publish the `website` folder as it is and to
@@ -216,19 +232,36 @@ then create the DNS record Vercel shows there (for a subdomain: a `CNAME` record
 
 To preview it locally, run `npx serve website` (opening the file directly can't load `changelog.json`).
 
+If a push doesn't show up on the live site, open the Vercel project → **Deployments**. A deployment
+marked Error, Canceled or Ignored can be redeployed from there. If the push isn't listed at all, check
+**Settings → Git**: the connected repository must be `19smabtahinoor/Calmic` (renaming a repository can
+break the connection) and the production branch `master`.
+
+## Troubleshooting
+
+| Problem | What to do |
+| ------- | ---------- |
+| "No microphone found" | Plug in a microphone, or check that Windows shows it under Settings → System → Sound → Input. Calmic picks it up as soon as it appears. |
+| "Windows blocked Calmic Microphone" | The driver isn't signed by Microsoft yet (see [Calmic Microphone: status](#calmic-microphone-status)). Use the VB-Cable steps in the setup card. |
+| "Driver setup failed (code N)" | Details are in `C:\ProgramData\Calmic\driver-setup.log`. Please attach it to an issue. |
+| The call still hears noise | Check that the meeting app's microphone is `CABLE Output` (or `Calmic Microphone`), not your real mic. |
+| `npm run driver:win` says "Access is denied." | Some security settings stop npm's `cmd.exe` from starting PowerShell; the script now starts it from Node. Update to the latest code and run it again. |
+
 ## Project structure
 
 ```
 src/main/main.js             Electron main process: window, tray, shortcut, permissions
 src/main/preload.js          Bridge between the interface and the main process
-src/main/calmicDriver.js     Installs and removes Calmic Microphone on Windows and macOS
+src/main/calmicDriver.js     Checks, installs and removes Calmic Microphone on Windows and macOS
 src/main/linuxVirtualMic.js  Creates and removes the PulseAudio/PipeWire microphone on Linux
 src/renderer/audioEngine.js  Audio pipeline: mic → low cut → AI denoiser → gate → EQ → de-esser →
                              compressor → voice effects → limiter → volume → mute → virtual mic
 src/renderer/dsp-worklet.js  Calmic's own audio processors: pitch shifter and de-esser
 src/renderer/renderer.js     Interface logic, presets, meters, device selection, setup guide
+                             (Calmic Microphone, or VB-Cable / BlackHole when it isn't available)
 src/renderer/index.html      Interface
-drivers/windows/             Windows kernel audio driver, install script, signing tools
+drivers/windows/             Windows kernel audio driver, install script, signing tools,
+                             test-mode.ps1 for testing the test-signed driver
 drivers/macos/               macOS Core Audio driver (a configured BlackHole build)
 build/                       Icons and the installer steps that add the driver
 electron-builder.config.js   Installer settings (includes the drivers when they are built)
@@ -236,6 +269,8 @@ website/                     Download site, deployed to Vercel
 website/changelog.json       Every version and what changed in it
 scripts/make-icon.js         Draws the logo and tray icons
 scripts/after-pack.js        Removes unused Chromium files before the installer is built
+scripts/publish-release.js   Creates or updates the GitHub release and uploads the installers
+scripts/run-ps.js            Starts the PowerShell build scripts from Node (npm run driver:win)
 ```
 
 ## Contributing
