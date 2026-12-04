@@ -29,7 +29,15 @@ $ErrorActionPreference = 'Stop'
 $HardwareId = 'ROOT\CalmicAudio'
 $InfName = 'CalmicAudio.inf'
 
-function Write-Result([string] $message) { Write-Output "[calmic-driver] $message" }
+# Every message is also logged, so a failure shown in the app can be explained afterwards.
+$LogFile = Join-Path $env:ProgramData 'Calmic\driver-setup.log'
+function Write-Result([string] $message) {
+    Write-Output "[calmic-driver] $message"
+    try {
+        New-Item -ItemType Directory -Force -Path (Split-Path $LogFile) | Out-Null
+        Add-Content -Path $LogFile -Value "$(Get-Date -Format s) ${Action}: $message"
+    } catch { }
+}
 
 Add-Type -TypeDefinition @'
 using System;
@@ -117,9 +125,16 @@ function Test-Admin {
 }
 
 function Get-CalmicDevices {
-    # Includes devices that are installed but not present.
-    Get-PnpDevice -Class MEDIA -ErrorAction SilentlyContinue |
-        Where-Object { $_.HardwareID -contains $HardwareId }
+    # Every device with Calmic's hardware ID, of any class (one without a driver has none),
+    # including devices that are installed but not present.
+    Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -contains $HardwareId }
+}
+
+function Remove-CalmicDevices {
+    foreach ($device in @(Get-CalmicDevices)) {
+        Write-Result "removing device $($device.InstanceId)"
+        pnputil /remove-device "$($device.InstanceId)" | Out-Null
+    }
 }
 
 function Get-CalmicDriverPackages {
@@ -156,34 +171,40 @@ function Invoke-Install {
         if (-not (Test-Path (Join-Path $DriverDir $file))) { Write-Result "missing $file in $DriverDir"; exit 3 }
     }
 
-    if (@(Get-CalmicDevices).Count -eq 0) {
-        Write-Result 'creating the Calmic Audio device'
-        [CalmicSetupApi]::CreateRootDevice($HardwareId)
+    # Windows only installs a driver whose signature it trusts: one signed by Microsoft, or a
+    # test-signed one whose test certificate is trusted (test-mode.ps1). Checking first means
+    # nothing on the PC is changed when Windows would refuse the driver anyway.
+    $signature = Get-AuthenticodeSignature (Join-Path $DriverDir 'CalmicAudio.cat')
+    if ($signature.Status -ne 'Valid') {
+        Write-Result "Windows does not trust the driver signature ($($signature.Status), $($signature.SignerCertificate.Subject)): it is not signed by Microsoft"
+        Remove-CalmicDevices # leftovers from earlier failed attempts
+        exit 6
     }
 
-    Write-Result 'installing the driver'
+    # More than one device means leftovers from failed attempts: the driver would go on each of
+    # them, giving several Calmic microphones. Start again from one.
+    if (@(Get-CalmicDevices).Count -gt 1) { Remove-CalmicDevices }
+    $hadDevice = @(Get-CalmicDevices).Count -gt 0
     try {
+        if (-not $hadDevice) {
+            Write-Result 'creating the Calmic Audio device'
+            [CalmicSetupApi]::CreateRootDevice($HardwareId)
+        }
+        Write-Result 'installing the driver'
         $reboot = [CalmicSetupApi]::InstallDriver($HardwareId, (Resolve-Path $inf).Path)
     } catch {
-        # Windows doesn't trust the driver's signature, e.g. a test-signed build on a PC that isn't
-        # in test mode (0x800B0109 untrusted root, 0x800B0100 no signature, 0xE0000242/0xE0000247
-        # publisher not trusted / unsigned). Remove the empty device so no "Unknown device" stays behind.
         $ex = $_.Exception
         if ($ex.InnerException) { $ex = $ex.InnerException }
-        $code = $ex.NativeErrorCode
-        $unsigned = @(-2146762487, -2146762496, -536870334, -536870329)
-        if ($unsigned -contains $code) {
-            foreach ($device in @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -contains $HardwareId })) {
-                pnputil /remove-device "$($device.InstanceId)" | Out-Null
-            }
-            Write-Result ('Windows does not trust the driver signature (0x{0:X8}): it is not signed by Microsoft' -f $code)
-            exit 6
-        }
-        throw
+        Write-Result ('failed: {0} (0x{1:X8})' -f $ex.Message, $ex.NativeErrorCode)
+        # Don't leave an empty "Calmic Audio" device behind.
+        if (-not $hadDevice) { Remove-CalmicDevices }
+        # 0x800B0109 untrusted root, 0x800B0100 no signature, 0xE0000242 publisher not trusted.
+        if (@(-2146762487, -2146762496, -536870334) -contains $ex.NativeErrorCode) { exit 6 }
+        exit 1
     }
 
-    # Problem code 52 (CM_PROB_UNSIGNED_DRIVER): Windows refused to load the driver because
-    # Microsoft hasn't signed it (a test-signed build on a PC that isn't in test mode).
+    # Problem code 52 (CM_PROB_UNSIGNED_DRIVER): the driver is installed but Windows won't load it,
+    # for example a test-signed driver with its certificate trusted but test mode off.
     foreach ($device in @(Get-CalmicDevices)) {
         $problem = (Get-PnpDeviceProperty -InstanceId $device.InstanceId -KeyName 'DEVPKEY_Device_ProblemCode' -ErrorAction SilentlyContinue).Data
         if ($problem -eq 52) { Write-Result 'Windows blocked the driver: it is not signed by Microsoft'; exit 6 }
@@ -196,10 +217,7 @@ function Invoke-Install {
 function Invoke-Uninstall {
     if (-not (Test-Admin)) { Write-Result 'needs administrator rights'; exit 2 }
 
-    foreach ($device in @(Get-CalmicDevices)) {
-        Write-Result "removing device $($device.InstanceId)"
-        pnputil /remove-device "$($device.InstanceId)" | Out-Null
-    }
+    Remove-CalmicDevices
     foreach ($package in @(Get-CalmicDriverPackages)) {
         Write-Result "removing driver package $package"
         pnputil /delete-driver $package /uninstall /force | Out-Null

@@ -41,12 +41,37 @@ function macDriverBundle() {
   ]);
 }
 
-/** Whether this copy of Calmic carries its own driver. */
-function info() {
-  if (process.platform === 'win32') return { bundled: Boolean(windowsDriver()) };
+/**
+ * Whether Windows trusts the bundled driver's signature, checked without admin rights. Until
+ * Microsoft signs it (see drivers/README.md), only a PC in test mode trusts it; everyone else
+ * gets the VB-Cable steps instead of an install button that can only fail.
+ */
+let windowsTrust = null;
+function windowsDriverTrusted(driver) {
+  if (!windowsTrust) {
+    const catalog = path.join(driver.dir, 'CalmicAudio.cat');
+    windowsTrust = run(powershellPath(), [
+      '-NoProfile', '-NonInteractive', '-Command',
+      `(Get-AuthenticodeSignature -LiteralPath ${psQuote(catalog)}).Status.ToString()`,
+    ]).then(({ stdout }) => stdout.trim() === 'Valid');
+  }
+  return windowsTrust;
+}
+
+const powershellPath = () =>
+  path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+
+/** Whether this copy of Calmic carries its own driver, and (Windows) whether it can be installed. */
+async function info() {
+  if (process.platform === 'win32') {
+    const driver = windowsDriver();
+    if (!driver) return { bundled: false, trusted: false };
+    return { bundled: true, trusted: await windowsDriverTrusted(driver) };
+  }
   if (process.platform === 'darwin') {
     return {
       bundled: Boolean(macDriverBundle()),
+      trusted: true,
       installed: fs.existsSync(path.join(MAC_HAL_DIR, MAC_DRIVER_NAME)),
     };
   }
@@ -69,7 +94,7 @@ const shQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 async function windowsAction(action) {
   const driver = windowsDriver();
   if (!driver) return { ok: false, error: 'This copy of Calmic does not include the Calmic Microphone driver.' };
-  const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const powershell = powershellPath();
 
   // Start-Process -Verb RunAs shows the UAC prompt and returns the script's exit code.
   const inner = [
@@ -85,11 +110,16 @@ async function windowsAction(action) {
     1223: 'Administrator permission was not given.',
     3: 'The driver files are missing from this copy of Calmic.',
     4: 'Calmic Microphone needs 64-bit Windows 10 (version 2004) or newer.',
-    6: 'Windows blocked Calmic Microphone: this copy of the driver is not signed by Microsoft yet. Testers can turn on Windows test mode (see drivers/README.md).',
+    6: 'Windows blocked Calmic Microphone because the driver is not signed by Microsoft yet. Use the free VB-Cable for now.',
   };
   if (code === 0) return { ok: true };
   if (code === 5) return { ok: true, restart: true };
-  return { ok: false, error: messages[code] || `Driver setup failed (code ${code}).` };
+  if (code === 6) windowsTrust = Promise.resolve(false);
+  return {
+    ok: false,
+    blocked: code === 6,
+    error: messages[code] || `Driver setup failed (code ${code}). Details are in C:\\ProgramData\\Calmic\\driver-setup.log.`,
+  };
 }
 
 async function macAction(action) {

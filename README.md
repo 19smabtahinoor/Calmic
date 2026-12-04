@@ -92,7 +92,11 @@ Your microphone ──► Calmic (noise removal, studio, effects) ──► Calm
 | macOS   | Calmic's own audio driver, installed by the `.pkg`        | `Calmic Microphone`      |
 | Linux   | A PulseAudio/PipeWire device Calmic creates with one click | `Calmic_Microphone`      |
 
-Users don't install VB-Cable or anything else: the Calmic installer sets up Calmic Microphone itself.
+Until Microsoft has signed the Windows driver, Windows refuses to install it. Calmic checks this
+without asking for admin rights and, when Calmic Microphone isn't available, the setup card walks
+the user through the free [VB-Cable](https://vb-audio.com/Cable/) instead ("CABLE Input" → "CABLE
+Output"). On macOS without the bundled driver it uses [BlackHole](https://existential.audio/blackhole/).
+Once the signed driver is in `drivers/windows/package/`, new installs get Calmic Microphone.
 
 Windows only loads kernel drivers that Microsoft has signed. `npm run driver:win` makes a
 **test-signed** driver, which loads only on PCs in Windows test mode. `npm run dist:win` bundles the
@@ -113,10 +117,11 @@ removed about 10 dB of the same noise.
 
 ## Using Calmic
 
-1. Install Calmic. On Windows and macOS your computer asks for permission once, to add Calmic Microphone.
-   On Linux, open Calmic and click **Create**.
-2. Open Calmic and pick your real microphone. Calmic sends the clean voice to Calmic Input by itself.
-3. In your meeting app, choose **Calmic Microphone** as the microphone:
+1. Install Calmic, open it and follow the setup card. It installs Calmic Microphone where Windows
+   accepts it; otherwise it walks you through the free VB-Cable (one download, then a restart).
+   On Linux, click **Create**.
+2. Pick your real microphone. Calmic sends the clean voice to the virtual device by itself.
+3. In your meeting app, choose **Calmic Microphone** (or **CABLE Output** with VB-Cable) as the microphone:
    - Zoom: Settings → Audio → Microphone
    - Google Meet: ⋮ → Settings → Audio → Microphone
    - Microsoft Teams: Settings → Devices → Microphone

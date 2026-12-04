@@ -216,8 +216,9 @@ function guideHtml() {
         <li>In your call app, choose <code>Calmic_Microphone</code> as the microphone.${where}</li>
       </ol>`;
   }
-  // Calmic's own microphone: installed, or shipped with this copy and ready to install.
-  if (hasCalmicDevice() || driver.bundled) {
+  // Calmic's own microphone: installed, or shipped with this copy and accepted by this PC.
+  // Until Microsoft signs the Windows driver, Windows refuses it, so VB-Cable is used instead.
+  if (hasCalmicDevice() || (driver.bundled && driver.trusted)) {
     const ready = hasCalmicDevice();
     const permission = info.platform === 'darwin' ? 'your Mac password' : 'permission';
     const status = driverBusy
@@ -237,15 +238,37 @@ function guideHtml() {
       </ol>`;
   }
 
-  // A copy built without the driver (only happens in development builds).
+  // Fallback: a free, already-signed virtual cable.
+  const cable = CABLES[info.platform === 'darwin' ? 'darwin' : 'win32'];
+  const installed = outputs.some((d) => cable.match.test(d.label));
   return `
     <ol class="steps">
-      <li>This copy of Calmic was built without <b>Calmic Microphone</b>.<br/>
-        <button class="btn" data-action="get-calmic">Download Calmic</button><small>The installer from the website includes it.</small></li>
-      <li>Send clean audio to <code>Calmic Input</code>.</li>
-      <li>In your call app, choose <code>Calmic Microphone</code> as the microphone.${where}</li>
+      <li>${installed ? `<b>${cable.name}</b> is installed.` : `Install the free <b>${cable.name}</b>, one time only.`}
+        ${installed ? '' : `<br/><button class="btn" data-action="cable">Download ${cable.name}</button><small>${cable.how}</small>`}</li>
+      <li>Send clean audio to <code>${cable.sendTo}</code>.${installed ? ' Calmic picks it for you.' : ''}</li>
+      <li>In your call app, choose <code>${cable.mic}</code> as the microphone.${where}</li>
     </ol>`;
 }
+
+/** Free virtual cables Calmic uses while its own microphone isn't available on this PC. */
+const CABLES = {
+  win32: {
+    name: 'VB-Cable',
+    url: 'https://vb-audio.com/Cable/',
+    match: /CABLE Input/i,
+    how: 'Unzip it, right-click <code>VBCABLE_Setup_x64.exe</code>, choose Run as administrator, click Install Driver, then restart.',
+    sendTo: 'CABLE Input',
+    mic: 'CABLE Output',
+  },
+  darwin: {
+    name: 'BlackHole 2ch',
+    url: 'https://existential.audio/blackhole/',
+    match: /BlackHole/i,
+    how: 'Or run <code>brew install blackhole-2ch</code> in Terminal.',
+    sendTo: 'BlackHole 2ch',
+    mic: 'BlackHole 2ch',
+  },
+};
 
 function renderSetup() {
   // Inline card on the overview until a virtual device is in use.
@@ -297,7 +320,7 @@ async function driverAction(action) {
 }
 
 async function onGuideAction(action) {
-  if (action === 'get-calmic') return api.openExternal('https://calmic.ancode.space/#download');
+  if (action === 'cable') return api.openExternal(CABLES[info.platform === 'darwin' ? 'darwin' : 'win32'].url);
   if (action === 'driver-install' || action === 'driver-uninstall') return driverAction(action);
   const result = await api.linux[action === 'linux-create' ? 'create' : 'remove']();
   if (!result.ok) showError(result.error);
