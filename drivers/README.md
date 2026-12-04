@@ -47,13 +47,19 @@ test-signing mode.
 ### 2. Test on a virtual machine
 
 Never test a new kernel driver on your main PC: a bug crashes the whole system. Use a Windows VM with
-Secure Boot off:
+Secure Boot off. Without test mode, installing fails with error `0x800B0109` ("terminated in a root
+certificate which is not trusted"), and Calmic says Windows blocked the driver.
+
+In PowerShell opened with **Run as administrator**, on the test machine:
 
 ```powershell
-bcdedit /set testsigning on      # then restart the VM
-copy drivers\windows\package-testsigned\* drivers\windows\package\
-powershell -ExecutionPolicy Bypass -File drivers\windows\install-driver.ps1 -Action install
+# Turns on test mode and trusts the WDK test certificate (pauses BitLocker for one restart if needed)
+powershell -ExecutionPolicy Bypass -File drivers\windows\test-mode.ps1 -Action on
+# Restart, then:
+powershell -ExecutionPolicy Bypass -File drivers\windows\install-driver.ps1 -Action install -DriverDir drivers\windows\package-testsigned
 ```
+
+Or restart, then click **Install Calmic Microphone** in Calmic. `test-mode.ps1 -Action off` undoes it all.
 
 Check that "Calmic Input" appears under Sound > Output and "Calmic Microphone" under Sound > Input, then
 play a sound to Calmic Input and record it from Calmic Microphone (Voice Recorder or Audacity). Run
@@ -64,7 +70,6 @@ starting streams, sleep/resume, and removing the device:
 powershell -ExecutionPolicy Bypass -File drivers\windows\install-driver.ps1 -Action uninstall
 ```
 
-Remove the test-signed files from `drivers/windows/package/` afterwards.
 
 ### 3. Get it signed by Microsoft (required for real users)
 

@@ -162,7 +162,25 @@ function Invoke-Install {
     }
 
     Write-Result 'installing the driver'
-    $reboot = [CalmicSetupApi]::InstallDriver($HardwareId, (Resolve-Path $inf).Path)
+    try {
+        $reboot = [CalmicSetupApi]::InstallDriver($HardwareId, (Resolve-Path $inf).Path)
+    } catch {
+        # Windows doesn't trust the driver's signature, e.g. a test-signed build on a PC that isn't
+        # in test mode (0x800B0109 untrusted root, 0x800B0100 no signature, 0xE0000242/0xE0000247
+        # publisher not trusted / unsigned). Remove the empty device so no "Unknown device" stays behind.
+        $ex = $_.Exception
+        if ($ex.InnerException) { $ex = $ex.InnerException }
+        $code = $ex.NativeErrorCode
+        $unsigned = @(-2146762487, -2146762496, -536870334, -536870329)
+        if ($unsigned -contains $code) {
+            foreach ($device in @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -contains $HardwareId })) {
+                pnputil /remove-device "$($device.InstanceId)" | Out-Null
+            }
+            Write-Result ('Windows does not trust the driver signature (0x{0:X8}): it is not signed by Microsoft' -f $code)
+            exit 6
+        }
+        throw
+    }
 
     # Problem code 52 (CM_PROB_UNSIGNED_DRIVER): Windows refused to load the driver because
     # Microsoft hasn't signed it (a test-signed build on a PC that isn't in test mode).

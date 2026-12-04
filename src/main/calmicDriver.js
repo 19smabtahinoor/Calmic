@@ -85,7 +85,7 @@ async function windowsAction(action) {
     1223: 'Administrator permission was not given.',
     3: 'The driver files are missing from this copy of Calmic.',
     4: 'Calmic Microphone needs 64-bit Windows 10 (version 2004) or newer.',
-    6: 'Windows blocked Calmic Microphone because this copy of the driver is not signed by Microsoft yet.',
+    6: 'Windows blocked Calmic Microphone: this copy of the driver is not signed by Microsoft yet. Testers can turn on Windows test mode (see drivers/README.md).',
   };
   if (code === 0) return { ok: true };
   if (code === 5) return { ok: true, restart: true };
